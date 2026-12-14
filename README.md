@@ -1,172 +1,191 @@
-# GPU-Aware Memory Management for AI Workloads
+# GPU-Aware: Custom GPU Memory Management Framework for AI Workloads
 
-## 1. Problem Statement & Motivation
+A production-oriented C++17/CUDA GPU memory allocator that integrates directly with PyTorch via `torch.cuda.memory.CUDAPluggableAllocator` and `torch.cuda.MemPool`, featuring size-bucketed pooling, block splitting and segment-bounded coalescing, stream-safe event-guarded retirement, multi-stage OOM recovery, and live fragmentation analytics.
 
-Modern AI workloads (deep neural network training and inference) are frequently **memory-bound** rather than compute-bound. Moving large activation tensors, weights, and batches across the PCIe bus between host RAM and GPU VRAM—and repeatedly allocating/freeing temporary device buffers during iterative training steps—often dominates end-to-end execution time.
+```python
+from gpu_aware import use_gpu_aware_allocator
 
-This project designs, implements, and benchmarks **GPU-Aware Memory Management** techniques on real NVIDIA GPU hardware using the **NVIDIA CUDA Driver API** and custom **PTX GPU kernels** modeling a fused neural network activation layer ($y_i = \max(0, \alpha x_i + \beta)$).
-
-We systematically evaluate four core dimensions of GPU-aware memory management:
-1. **Experiment 1 — Host-to-Device Transfer Strategies**: Explicit Pageable Memory vs. Explicit Pinned (Page-Locked) Memory vs. CUDA Unified Memory (Demand-Paged) vs. Unified Memory with Prefetching (`cuMemPrefetchAsync`).
-2. **Experiment 2 — GPU-Aware Caching Memory Pool**: Naive per-iteration `cuMemAlloc`/`cuMemFree` vs. a size-bucketed GPU Memory Pool (modeled after PyTorch's `CUDACachingAllocator`) over 100 iterative AI steps.
-3. **Experiment 3 — Multi-Stream Asynchronous Pipelining**: Synchronous sequential execution vs. 1, 2, 4, and 8 concurrent CUDA streams overlapping H2D transfer, GPU compute, and D2H transfer.
-4. **Experiment 4 — VRAM Footprint & Memory Hierarchy Bandwidth**: Live VRAM tracking (`cuMemGetInfo`) and on-device GPU memory bandwidth scaling from L2-cache-resident batches to GDDR6-DRAM-bound batches.
-
----
-
-## 2. Hardware & Software Testbed
-
-All measurements were collected directly on the local workstation GPU:
-
-| Component | Measured Specification |
-| :--- | :--- |
-| **GPU** | NVIDIA GeForce RTX 4050 Laptop GPU |
-| **Architecture / Compute Capability** | Ada Lovelace (`sm_89`, Compute Capability 8.9) |
-| **Streaming Multiprocessors (SMs)** | 20 |
-| **Total GPU VRAM** | 6,140.5 MB (~6 GB GDDR6) |
-| **CUDA Driver Version** | 13.1 (`nvcuda.dll`) |
-| **Concurrent Managed Access (WDDM)** | `False` (Windows Display Driver Model) |
-| **Operating System** | Windows 10 |
-| **Python Runtime** | Python 3.10.6 + NumPy + Matplotlib |
-
-### Verification & Timing Methodology
-- **Timing**: All GPU operations were timed with **CUDA Events** (`cuEventRecord` / `cuEventElapsedTime`) after warm-up runs, averaging across 8–10 timed iterations.
-- **Correctness Verification**: Every GPU kernel output was verified element-by-element against a NumPy CPU reference implementation.
-  - **Max Absolute Error (GPU vs. CPU)**: `1.2e-07` (**PASSED**, exact IEEE-754 `float32` match).
-
----
-
-## 3. Repository & Folder Structure
-
-```text
-gpu_aware_memory_management/
-├── README.md                          # Full report, tables, analysis, and embedded graphs
-├── src/
-│   ├── cuda_driver.py                 # Python CUDA Driver API wrapper + GpuMemoryPool
-│   ├── ai_kernels.ptx                 # Native NVIDIA PTX kernel (Fused Affine + ReLU)
-│   ├── run_experiments.py             # Master benchmark runner for Experiments 1–4
-│   ├── generate_graphs.py             # Publication-quality graph generator (300 DPI)
-│   └── cuda_reference.cu              # Equivalent CUDA C++ reference for nvcc
-├── results/
-│   ├── system_info.json               # Hardware/driver metadata
-│   ├── experiment_summary.json        # Verification status & run summary
-│   ├── exp1_transfer_strategies.csv   # Raw data for Experiment 1
-│   ├── exp2_memory_pooling.csv        # Raw data for Experiment 2
-│   ├── exp3_stream_pipelining.csv     # Raw data for Experiment 3
-│   └── exp4_vram_footprint.csv        # Raw data for Experiment 4
-└── graphs/
-    ├── exp1_total_time_comparison.png
-    ├── exp1_time_breakdown.png
-    ├── exp1_bandwidth_scaling.png
-    ├── exp2_memory_pooling_speedup.png
-    ├── exp3_stream_pipelining.png
-    └── exp4_vram_utilization.png
+use_gpu_aware_allocator()
 ```
 
 ---
 
-## 4. Experimental Results & Analysis
+## 1. Problem Statement & Motivation
 
-### Experiment 1: Memory Transfer Strategies (Pageable vs. Pinned vs. Unified Memory)
+Deep learning training and inference repeatedly allocate and free thousands of intermediate activation, gradient, and optimizer buffers every step. Issuing raw `cudaMalloc` / `cudaFree` calls on every tensor allocation triggers OS/driver synchronization and page-table management overhead—often slowing training by **2×–5×** on consumer WDDM and PCIe GPUs—while naive reuse without size bucketing, splitting, coalescing, or stream lifetime tracking causes either memory corruption across asynchronous CUDA streams or severe VRAM fragmentation.
 
-We compare four host-device memory management strategies across tensor sizes from **1M to 32M `float32` elements** (3.8 MB to 122.1 MB per tensor; 7.6 MB to 244.1 MB round-trip H2D + D2H).
-
-| Tensor Size | Explicit Pageable (ms) | Explicit Pinned (ms) | Unified Memory (ms) | Unified + Prefetch (ms) | Pinned Speedup vs. Pageable |
-| :---: | :---: | :---: | :---: | :---: | :---: |
-| **1M (3.8 MB)** | 1.61 | **1.42** | 53.49 | 54.44 | 1.13× |
-| **4M (15.3 MB)** | 5.87 | **5.55** | 213.06 | 217.27 | 1.06× |
-| **8M (30.5 MB)** | 11.60 | **10.91** | 477.34 | 612.46 | 1.06× |
-| **16M (61.0 MB)** | 23.08 | **21.73** | 940.76 | 1,338.65 | 1.06× |
-| **32M (122.1 MB)** | 76.15 | **43.35** | 3,193.87 | 2,525.28 | **1.76×** |
-
-![Total Execution Time by Memory Strategy](graphs/exp1_total_time_comparison.png)
-
-![PCIe Data Transfer vs GPU Compute Breakdown](graphs/exp1_time_breakdown.png)
-
-![Effective End-to-End Memory Bandwidth Scaling](graphs/exp1_bandwidth_scaling.png)
-
-**Key Findings:**
-- **PCIe Data Movement Dominates**: In Explicit Pinned mode at 32M elements, **>98% of total time** is spent on H2D + D2H PCIe transfers, while the actual GPU AI kernel executes in under 1 ms.
-- **Pinned Memory Eliminates Staging Overhead**: At 32M elements (122.1 MB), Explicit Pinned memory achieves **43.35 ms** (5.91 GB/s effective round-trip bandwidth) vs. **76.15 ms** for Pageable memory (**1.76× faster**), because DMA can transfer directly from page-locked RAM without an intermediate OS staging copy.
-- **Unified Memory Pitfall on Windows WDDM**: Because Windows WDDM reports `concurrent_managed_access = False`, demand-paged Unified Memory incurs severe page-fault migration overhead (3,193.87 ms at 32M). Adding `cuMemPrefetchAsync` reduces 32M latency by **21%** (to 2,525.28 ms), but explicit pinned memory remains orders of magnitude faster for streaming AI batches.
+This project designs, implements, tests, packages, and benchmarks a custom C++ GPU memory allocator (**Proposed C: `gpu_aware`**) and compares it directly on real NVIDIA GPU hardware against:
+- **Baseline A (`naive_cuda`)**: Direct `cudaMalloc` / `cudaFree` via `CUDAPluggableAllocator` with zero caching or pooling.
+- **Baseline B (`pytorch_native`)**: PyTorch `2.6.0+cu124`'s native `CUDACachingAllocator`.
 
 ---
 
-### Experiment 2: GPU-Aware Caching Memory Pool vs. Naive Allocation
+## 2. Related Work
 
-Deep learning training loops execute hundreds of thousands of forward/backward steps. Calling `cuMemAlloc` and `cuMemFree` on every step triggers expensive OS/GPU driver synchronization. We compare naive per-step allocation against our `GpuMemoryPool` caching allocator over **100 iterative AI steps**.
+- **PyTorch `CUDACachingAllocator`**: Segregates allocations into small (`<= 1 MiB` in `2 MiB` slabs) and large (`20 MiB` slabs) pools with `roundup_power2_divisions` size rounding, block splitting/coalescing, and `cudaEvent`-guarded `record_stream` retirement.
+- **TensorFlow BFC (Best-Fit with Coalescing) Allocator**: Uses power-of-two size bins with best-fit search, splitting, and coalescing across contiguous chunks.
+- **CUDA Stream-Ordered Memory Allocator (`cudaMallocAsync`)**: Driver-level stream-ordered memory pools introduced in CUDA 11.2, relying on CUDA stream graphs/dependencies rather than host-side block metadata.
 
-| Tensor Size | Naive 100 Steps (ms) | Pooled 100 Steps (ms) | Speedup | Driver Allocations (Naive → Pooled) | Pool Cache Hits |
-| :---: | :---: | :---: | :---: | :---: | :---: |
-| **1M (3.8 MB)** | 154.36 | **7.28** | **21.20×** | 200 → 2 | 198 |
-| **2M (7.6 MB)** | 299.68 | **16.00** | **18.72×** | 200 → 2 | 198 |
-| **4M (15.3 MB)** | 428.19 | **26.25** | **16.31×** | 200 → 2 | 198 |
-| **8M (30.5 MB)** | 298.23 | **56.22** | **5.30×** | 200 → 2 | 198 |
-| **16M (61.0 MB)** | 417.35 | **92.73** | **4.50×** | 200 → 2 | 198 |
-
-![GPU-Aware Memory Pool Speedup](graphs/exp2_memory_pooling_speedup.png)
-
-**Key Findings:**
-- **Up to 21.20× End-to-End Speedup**: Eliminating 198 redundant driver allocations reduces 100-step runtime for 1M tensors from **154.36 ms** down to **7.28 ms**.
-- **99% Cache Hit Rate**: Once the pool warms up on Step 1 (2 driver allocations for input/output buffers), all remaining 99 steps are served in $O(1)$ from the size-bucketed free list. This is the exact mechanism used by production AI frameworks (PyTorch `CUDACachingAllocator`, TensorFlow BFC allocator).
+Our `gpu_aware` framework follows the BFC + PyTorch `CUDACachingAllocator` design paradigm while keeping `512 B` alignment granularity (eliminating multi-percent internal bin rounding waste on irregular tensor sizes) and exposing live internal/external fragmentation metrics directly to Python.
 
 ---
 
-### Experiment 3: Multi-Stream Asynchronous Pipelining
+## 3. System Architecture & Implementation Details
 
-We partition a 32M-element AI batch into chunks across **1, 2, 4, and 8 CUDA streams** using pinned host memory (`cuMemcpyHtoDAsync`, `cuLaunchKernel`, `cuMemcpyDtoHAsync`) to evaluate transfer/compute overlap.
+```text
++------------------------------------------------------------------------+
+|                        Python Package: gpu_aware                       |
+|  use_gpu_aware_allocator(config) | GpuAwareMemPool | get_stats()       |
++------------------------------------+-----------------------------------+
+                                     |  ctypes + PyTorch CUDAPluggableAllocator ABI
+                                     v  void* alloc(size_t, int, cudaStream_t) / void free(void*, size_t, int, cudaStream_t)
++------------------------------------------------------------------------+
+|                  C-ABI & Per-Device Dispatch (allocator.cpp)           |
+|  - Lazy per-device DeviceMemoryPool map                                |
+|  - Baseline A naive callbacks + Proposed C pooled callbacks            |
++------------------------------------+-----------------------------------+
+                                     |
+          +--------------------------+--------------------------+
+          v                                                     v
++-----------------------------+               +-----------------------------+
+|  DeviceMemoryPool           |               |  Stream-Safe Retirement     |
+|  (memory_pool.cpp)          |               |  (cudaEventDisableTiming)   |
+|  - Per-device std::mutex    |               |  - Same-stream fast reuse   |
+|  - Slab sizing (2M / 20M)   |               |  - Cross-stream event queue |
+|  - Multi-stage OOM recovery |               |  - Sync only on OOM/empty   |
++-------------+---------------+               +-----------------------------+
+              |
+              v
++------------------------------------------------------------------------+
+|       BlockManager, SizeBuckets & FragmentationTracker                 |
+|  (block_manager.cpp, size_buckets.cpp, fragmentation.cpp)              |
+|  - 512 B alignment + 21 size classes (512 B .. 512 MiB + overflow)     |
+|  - Best-fit std::set per bucket; split remainder >= min_split_bytes    |
+|  - Segment-bounded left/right coalescing + post-coalesce double-free   |
+|    detection via previously_freed_ptrs_                                |
+|  - External Fragmentation = 1 - (LargestFreeBlock / TotalFreeMemory)   |
++------------------------------------+-----------------------------------+
+                                     |
+                                     v
++------------------------------------------------------------------------+
+|         Dynamic CUDA Runtime Loader (cuda_runtime_loader.cpp)          |
+|  - Attaches to PyTorch's loaded cudart64_12.dll via GetModuleHandleA   |
+|  - Non-owning RAII handle lifecycle + explicit CUDA error checking     |
++------------------------------------------------------------------------+
+```
 
-| CUDA Streams | Chunk Size (MB) | Avg Batch Time (ms) | Sync Baseline (ms) | Speedup vs. Sync | Effective PCIe BW (GB/s) |
-| :---: | :---: | :---: | :---: | :---: | :---: |
-| **1 Stream** | 122.1 | 42.27 | 42.25 | 1.00× | 6.06 |
-| **2 Streams** | 61.0 | 42.35 | 42.25 | 1.00× | 6.05 |
-| **4 Streams** | 30.5 | 42.64 | 42.25 | 0.99× | 6.00 |
-| **8 Streams** | 15.3 | 42.71 | 42.25 | 0.99× | 5.99 |
+### Key Design Decisions & Trade-offs
 
-![Multi-Stream Async Pipelining Analysis](graphs/exp3_stream_pipelining.png)
-
-**Key Findings:**
-- **Architectural Insight**: For a lightweight, memory-bound fused activation kernel (where compute is ~0.5 ms vs. ~42 ms PCIe transfer), multi-stream pipelining yields ~1.00× on a consumer GeForce RTX 4050 (which has a single PCIe DMA copy engine under WDDM, serializing H2D and D2H).
-- **When Streams Win**: Multi-stream overlap yields major speedups (up to 1.8–2.5×) when **compute time ≈ transfer time** (e.g., dense GEMM / Transformer attention layers) or on data-center GPUs (A100/H100) with dual bidirectional copy engines.
+1. **Dynamic CUDA Runtime Binding (`CudaRuntime`)**: Because this workstation has NVIDIA driver `591.74` and PyTorch's bundled `cudart64_12.dll` without a standalone CUDA Toolkit (`nvcc`), [cuda_runtime_loader.cpp](allocator/src/cuda_runtime_loader.cpp) binds dynamically to PyTorch's in-process runtime (`GetModuleHandleA` / `dlopen`), avoiding context mismatches and external toolkit requirements at ~1–2 ns call-indirection cost.
+2. **Segment-Bounded Coalescing & Post-Coalesce Double-Free Detection**: [BlockManager](allocator/src/block_manager.cpp) tracks physical adjacency doubly-linked lists per `cudaMalloc` segment (`segment_id`) so independent `cudaMalloc` slabs never merge even if virtually adjacent, while `previously_freed_ptrs_` catches double-frees even after a freed node is absorbed into a neighbor.
+3. **Stream-Neutral Sentinel vs. Default Stream `nullptr`**: Uses `stream_neutral_sentinel()` (`uintptr_t(-1)`) so CUDA's default stream (`0`) is never confused with a guaranteed-idle block. Cross-stream or `record_stream()`-tagged frees defer coalescing behind pooled `cudaEventDisableTiming` events queried non-blockingly on subsequent pool operations.
+4. **PyTorch Integration Routes (`use_gpu_aware_allocator()` vs. `torch.cuda.MemPool`)**:
+   - `use_gpu_aware_allocator()` (`change_current_allocator`) is the primary path for full-model training; it must run before CUDA initialization.
+   - `GpuAwareMemPool` (`torch.cuda.memory.MemPool`) supports selective post-init scoping, **but empirical testing on PyTorch `2.6.0+cu124` revealed an upstream `TORCH_CHECK` abort in `CUDAPluggableAllocator::raw_delete` during `~MemPool()` when a private pool allocates multiple segments** (reproduced even with a minimal `cudaMalloc`/`cudaFree` stub). Therefore, `GpuAwareMemPool` is documented for lightweight single-segment scopes while `use_gpu_aware_allocator()` handles multi-layer workloads.
 
 ---
 
-### Experiment 4: VRAM Footprint & GPU Memory Hierarchy Bandwidth
+## 4. Testbed & Experimental Methodology
 
-We scale an AI workload across batch sizes **8 to 256** (1 MB per sample × 2 tensors = 16 MB to 512 MB allocated), recording live VRAM usage via `cuMemGetInfo` and on-device GPU memory bandwidth.
-
-| Batch Size | Allocated (MB) | Total VRAM Used (MB) | VRAM Util (%) | Kernel Time (ms) | On-Device GPU BW (GB/s) |
-| :---: | :---: | :---: | :---: | :---: | :---: |
-| **8** | 16.0 | 1,084.5 | 17.66% | 0.032 | **530.3** *(L2 Cache Hit)* |
-| **16** | 32.0 | 1,100.5 | 17.92% | 0.219 | 153.5 |
-| **32** | 64.0 | 1,132.5 | 18.44% | 0.407 | 164.9 |
-| **64** | 128.0 | 1,196.5 | 19.49% | 0.800 | 167.7 |
-| **128** | 256.0 | 1,324.5 | 21.57% | 1.600 | 167.8 |
-| **256** | 512.0 | 1,580.5 | 25.74% | 3.163 | **169.7** *(88% of GDDR6 Peak)* |
-
-![VRAM Footprint and GPU Memory Hierarchy Bandwidth](graphs/exp4_vram_utilization.png)
-
-**Key Findings:**
-- **L2 Cache Residency Cliff**: At `Batch Size = 8` (16 MB working set), the tensors fit entirely inside the RTX 4050's **24 MB L2 cache**, delivering **530.3 GB/s** effective bandwidth.
-- **GDDR6 Saturation**: Above 32 MB, the working set spills to GDDR6 VRAM, stabilizing cleanly at **167.7–169.7 GB/s** (~88% of the RTX 4050 Laptop's 192 GB/s theoretical DRAM bandwidth).
+Full hardware/software validation details are recorded in [docs/ENVIRONMENT_REPORT.md](docs/ENVIRONMENT_REPORT.md) and [results/processed/environment_report.json](results/processed/environment_report.json):
+- **GPU:** NVIDIA GeForce RTX 4050 Laptop GPU (`sm_89`, 20 SMs, 6,141 MiB GDDR6 VRAM, Windows 10 WDDM, Driver `591.74`)
+- **Runtime:** Python `3.10.6` (64-bit), PyTorch `2.6.0+cu124` (`cudart64_12.dll`, cuDNN `90100`), `torchvision 0.21.0+cu124`
+- **C++ Toolchain:** CMake `4.2.0` + 64-bit MinGW-w64 `x86_64-w64-mingw32-g++` `8.1.0` (statically linked `-static -static-libgcc -static-libstdc++`)
+- **Isolation & Timing:** Every allocator (`naive_cuda`, `pytorch_native`, `gpu_aware`) runs in a clean subprocess per benchmark. Micro-allocation latency uses `time.perf_counter_ns()` with Python GC disabled during timed loops; end-to-end training steps use `torch.cuda.Event(enable_timing=True)` across 30 timed steps (3 trials × 10 steps after 3 warm-up steps).
 
 ---
 
-## 5. Summary of GPU-Aware Memory Management Best Practices for AI
+## 5. Experimental Results
 
-1. **Always use a Caching Memory Pool** for iterative AI training/inference (up to **21.2× speedup** by eliminating per-step driver allocation overhead).
-2. **Use Pinned (Page-Locked) Host Memory** for data loaders streaming batches over PCIe (**1.76× faster** than pageable memory on large tensors).
-3. **Avoid Demand-Paged Unified Memory** for latency-critical streaming AI workloads on WDDM/PCIe systems; reserve it for oversubscribed graphs or NVLink-coherent architectures.
-4. **Fuse Memory-Bound Layers & Tile for L2 Cache**: Keeping intermediate activations on-device (avoiding PCIe round-trips) and within the L2 cache delivers **>3× higher bandwidth** (530 GB/s vs. 170 GB/s) and **>80× higher bandwidth** than PCIe (~6 GB/s).
+### Experiment 1: Allocation & Deallocation Overhead ([exp1_allocation_overhead.csv](results/processed/exp1_allocation_overhead.csv))
+
+| Tensor Size | Naive CUDA Alloc Mean / P50 / P95 (µs) | PyTorch Native Alloc Mean / P50 / P95 (µs) | GPU-Aware Alloc Mean / P50 / P95 (µs) | Naive Free Mean (µs) | PyTorch Native Free Mean (µs) | GPU-Aware Free Mean (µs) |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **4 KiB** | 58.50 / 51.15 / 89.33 | **2.08** / 1.90 / 2.60 | 2.25 / 2.20 / 2.40 | 185.96 | **0.47** | 0.76 |
+| **64 KiB** | 68.30 / 53.75 / 120.57 | **2.01** / 1.90 / 2.20 | 2.20 / 2.20 / 2.30 | 184.56 | **0.46** | 0.74 |
+| **1 MiB** | 62.65 / 51.65 / 116.95 | **2.18** / 2.00 / 2.70 | 2.24 / 2.10 / 2.81 | 182.82 | **0.50** | 0.92 |
+| **8 MiB** | 86.18 / 58.45 / 140.48 | **1.98** / 1.90 / 2.10 | 2.15 / 2.10 / 2.20 | 360.50 | **0.47** | 0.63 |
+| **32 MiB** | 136.00 / 91.75 / 249.03 | 2.32 / 1.80 / 3.60 | **1.87** / 1.80 / 2.00 | 1,092.87 | **0.48** | 0.49 |
+
+![Allocation and Deallocation Latency](results/graphs/01_allocation_latency.png)
+
+### Experiment 2: Memory Fragmentation ([exp2_fragmentation.csv](results/processed/exp2_fragmentation.csv))
+
+| Pattern | PyTorch Native Reserved / Free (MiB) | GPU-Aware Reserved / Free (MiB) | PyTorch Native Int. / Ext. Frag | GPU-Aware Int. / Ext. Frag |
+| :--- | :---: | :---: | :---: | :---: |
+| **`repeated_small`** | 4.00 / 2.24 | 4.00 / 2.24 | 0.81% / 77.92% | 0.81% / 77.92% |
+| **`mixed_small_large`** | 162.00 / 140.52 | 162.00 / 140.52 | 0.00% / 85.77% | 0.00% / 85.77% |
+| **`random_sizes`** | **310.00** / 113.46 | 322.00 / 133.16 | 3.93% / 85.82% | **0.01%** / **84.98%** |
+| **`alternating_alloc_free`** | 140.00 / 76.00 | 140.00 / 76.00 | 0.00% / 81.58% | 0.00% / 81.58% |
+| **`long_running_sequence`** | 114.00 / 72.49 | **102.00** / 61.66 | 2.85% / 72.41% | **0.02%** / **67.57%** |
+
+![Internal Fragmentation](results/graphs/04_internal_fragmentation.png)
+
+![External Fragmentation and Pool Footprint](results/graphs/05_external_fragmentation.png)
+
+### Experiment 3: Memory Reuse ([exp3_memory_reuse.csv](results/processed/exp3_memory_reuse.csv))
+
+Both `gpu_aware` (**98.13%–99.03%** hit rate) and `pytorch_native` (**98.10%–99.02%** hit rate) reduce `cudaMalloc` calls over 100 steps from `102–105` (`naive_cuda`, `0.0%` hit rate) down to **1–2 driver allocations**.
+
+![CUDA Allocation Frequency](results/graphs/06_cuda_allocation_frequency.png)
+
+### Experiment 4: Concurrent Multi-Stream Workloads ([exp4_concurrent_workloads.csv](results/processed/exp4_concurrent_workloads.csv))
+
+All allocators passed numerical verification (`max_abs_err = 0.0`, `oom_count = 0`, `correctness_and_stream_safe = True`):
+- **4 Concurrent Streams (128 variable-sized ops):**
+  - `naive_cuda`: `69.33 ± 0.71 ms` (`1,846.5 ops/s`, `528.0` `cudaMalloc`s)
+  - `pytorch_native`: `21.59 ± 7.13 ms` (`6,343.0 ops/s`, `37.0` `cudaMalloc`s)
+  - `gpu_aware`: **`17.80 ± 0.80 ms`** (**`7,200.1 ops/s`**, `14.0` `cudaMalloc`s, `16.0` deferred stream events, `0` cross-stream syncs)
+
+### Experiment 5: Real AI Model Training ([exp5_training_benchmark.csv](results/processed/exp5_training_benchmark.csv))
+
+| Model & Config | Allocator | Step Time (ms) | Est. 100-Step Epoch (s) | Throughput (samples/s) | Peak Alloc / Reserved (MiB) | Phys VRAM Peak (MiB) | `cudaMalloc` Calls | Cache Hit Rate |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **ResNet-18** (`BS=32`, FP32, AdamW) | `naive_cuda` | 201.24 ± 7.47 | 20.12 ± 0.37 | 159.05 ± 2.96 | 863.55 / 863.55 | 1,362.5 | 4,499.7 | 0.00% |
+| **ResNet-18** (`BS=32`, FP32, AdamW) | `pytorch_native` | **75.61 ± 0.35** | **7.56 ± 0.01** | **423.22 ± 0.46** | 866.96 / 1,307.33 | 2,411.8 | 48.7 | 98.92% |
+| **ResNet-18** (`BS=32`, FP32, AdamW) | `gpu_aware` | 75.72 ± 0.28 | 7.57 ± 0.02 | 422.64 ± 0.95 | 863.58 / **1,304.00** | **2,408.5** | **37.7** | **99.17%** |
+| **Transformer** (`BS=16`, `seq=128`, FP32) | `naive_cuda` | 103.57 ± 5.42 | 10.36 ± 0.08 | 154.49 ± 1.22 | 509.58 / 509.58 | 1,302.5 | 5,205.0 | 0.00% |
+| **Transformer** (`BS=16`, `seq=128`, FP32) | `pytorch_native` | **22.38 ± 0.34** | **2.24 ± 0.02** | **715.12 ± 5.94** | 509.58 / 580.00 | 1,684.5 | 45.0 | 99.14% |
+| **Transformer** (`BS=16`, `seq=128`, FP32) | `gpu_aware` | 22.43 ± 0.27 | 2.24 ± 0.01 | 713.35 ± 1.72 | 509.58 / **540.00** | **1,644.5** | **14.0** | **99.73%** |
+
+![Training Step Time](results/graphs/02_training_step_time.png)
+
+![Peak Memory Consumption](results/graphs/03_peak_memory_consumption.png)
+
+![Throughput Comparison](results/graphs/07_throughput_comparison.png)
 
 ---
 
-## 6. How to Reproduce
+## 6. Comparative Analysis, Limitations & Future Work
+
+- **Where `gpu_aware` Performs Better:**
+  - **vs. `naive_cuda`:** **26×–73× faster allocation**, **200×–2200× faster deallocation**, **2.66× faster ResNet-18 training**, and **4.62× faster Transformer training**, cutting driver allocations by `>99%`.
+  - **vs. `pytorch_native`:** Lower internal fragmentation on unaligned/random tensor sizes (**0.01%–0.02%** vs. **2.85%–3.93%**), lower reserved memory and external fragmentation on sustained `long_running_sequence` churn (**102 MiB** vs. **114 MiB**), **22.6%–68.9% fewer `cudaMalloc` calls** and **40 MiB lower peak reserved VRAM** on SmallTransformerLM, and **13.5% higher 4-stream throughput** (`7,200` vs. `6,343 ops/s`) with tighter variance (`±0.80 ms` vs. `±7.13 ms`).
+- **Where `pytorch_native` Performs Better:**
+  - Slightly faster single-threaded deallocation (`0.46–0.50 µs` vs. `0.63–0.92 µs` on `4 KiB–8 MiB`) because `CUDAPluggableAllocator` adds an extra C++ wrapper mutex + `std::unordered_map` lookup above our pool, whereas PyTorch's native allocator runs inline without wrapper indirection.
+  - Slightly tighter reserved pool footprint on `random_sizes` (`310 MiB` vs. `322 MiB`).
+- **Remaining Limitations & Future Improvements:**
+  1. `CUDAPluggableAllocator` in PyTorch `2.6.0` does not forward `recordStream()` from Python, requiring explicit `gpu_aware.record_stream(tensor, stream)` calls for cross-stream tensors without synchronization.
+  2. `torch.cuda.MemPool` multi-segment teardown hits an upstream `CUDAPluggableAllocator::raw_delete` check in PyTorch `2.6.0`.
+  3. Future work: CUDA Virtual Memory Management (`cuMemCreate` / `cuMemMap` expandable segments) to eliminate cross-segment external fragmentation entirely, and a native pybind11 `CUDACachingAllocator` subclass to eliminate `CUDAPluggableAllocator` wrapper indirection.
+
+---
+
+## 7. Build, Install & Reproduce
+
+See [docs/PACKAGING_AND_USAGE.md](docs/PACKAGING_AND_USAGE.md) for full build, installation, configuration, and troubleshooting details.
 
 ```powershell
-# 1. Run all 4 GPU experiments (requires NVIDIA GPU + Python + NumPy)
-python src/run_experiments.py
+# 1. Build native allocator DLL + C++ test suites and install Python package
+python scripts/build_native.py --all-targets
+python setup.py develop --no-deps
 
-# 2. Regenerate all 6 graphs from results/*.csv (requires Matplotlib)
-python src/generate_graphs.py
+# 2. Run C++ unit & GPU tests + PyTorch integration tests + example
+& "C:\Program Files\CMake\bin\ctest.exe" --test-dir build --output-on-failure
+python -m unittest -v tests/test_pytorch_integration.py
+python examples/basic_usage.py
+
+# 3. Reproduce all 5 benchmarks and regenerate all 7 graphs
+python benchmarks/run_all_benchmarks.py
+python scripts/generate_graphs.py
 ```

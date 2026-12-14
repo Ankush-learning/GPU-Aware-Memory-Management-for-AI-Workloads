@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gpu-aware"
+version = "0.1.0"
+description = "Custom GPU memory management framework for PyTorch via CUDAPluggableAllocator and MemPool"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.9"
+dependencies = [
+    "torch>=2.1",
+    "numpy>=1.22",
+]
+
+[project.optional-dependencies]
+benchmarks = [
+    "torchvision>=0.16",
+    "matplotlib>=3.6",
+]
+
+[tool.setuptools.packages.find]
+where = ["python"]
+
+[tool.setuptools.package-data]
+gpu_aware = ["_lib/*.dll", "_lib/*.so", "_lib/*.dylib"]

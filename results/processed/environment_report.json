@@ -1,0 +1,113 @@
+{
+  "generated_at_utc": "2026-12-14T16:38:00.584093+00:00",
+  "os": {
+    "system": "Windows",
+    "release": "10",
+    "version": "10.0.26300",
+    "machine": "AMD64",
+    "python_bits": 64
+  },
+  "gpu": {
+    "available": true,
+    "raw_error": "",
+    "name": "NVIDIA GeForce RTX 4050 Laptop GPU",
+    "driver_version": "591.74",
+    "vram_total_mib": 6141.0,
+    "vram_free_mib": 5743.0,
+    "vram_used_mib": 178.0,
+    "pci_bus_id": "00000000:01:00.0",
+    "compute_capability": "8.9",
+    "driver_max_cuda_version": "13.1",
+    "driver_model": "WDDM"
+  },
+  "cuda_toolkit_and_runtime": {
+    "standalone_nvcc_path": null,
+    "standalone_cuda_toolkit_installed": false,
+    "cuda_path_env": null,
+    "nvcuda_driver_dll": null,
+    "pytorch_bundled_cudart_files": [
+      "C:\\Users\\acer\\AppData\\Local\\Programs\\Python\\Python310\\Lib\\site-packages\\torch\\lib\\cudart64_12.dll"
+    ],
+    "bundled_cudart_path": "C:\\Users\\acer\\AppData\\Local\\Programs\\Python\\Python310\\Lib\\site-packages\\torch\\lib\\cudart64_12.dll",
+    "bundled_cudart_exports": {
+      "cudaMalloc": true,
+      "cudaFree": true,
+      "cudaMemGetInfo": true,
+      "cudaGetDevice": true,
+      "cudaSetDevice": true,
+      "cudaGetDeviceCount": true,
+      "cudaGetErrorString": true,
+      "cudaGetErrorName": true,
+      "cudaEventCreateWithFlags": true,
+      "cudaEventDestroy": true,
+      "cudaEventRecord": true,
+      "cudaEventQuery": true,
+      "cudaEventSynchronize": true,
+      "cudaStreamSynchronize": true,
+      "cudaStreamWaitEvent": true,
+      "cudaDeviceSynchronize": true,
+      "cudaMemsetAsync": true
+    },
+    "all_required_cudart_symbols_present": true
+  },
+  "build_toolchain": {
+    "cmake_path": "C:\\Program Files\\CMake\\bin\\cmake.exe",
+    "cmake_version": "cmake version 4.2.0",
+    "compilers": {
+      "default_path_gpp": {
+        "path": "C:\\MinGW\\bin\\g++.EXE",
+        "target_machine": "mingw32",
+        "version_line": "g++.exe (MinGW.org GCC-6.3.0-1) 6.3.0",
+        "is_64bit": false
+      },
+      "x86_64_mingw_w64": {
+        "gpp_path": "C:\\Program Files\\CodeBlocks\\MinGW\\bin\\x86_64-w64-mingw32-g++.exe",
+        "gcc_path": "C:\\Program Files\\CodeBlocks\\MinGW\\bin\\x86_64-w64-mingw32-gcc.exe",
+        "make_path": "C:\\Program Files\\CodeBlocks\\MinGW\\bin\\mingw32-make.exe",
+        "target_machine": "x86_64-w64-mingw32",
+        "version_line": "x86_64-w64-mingw32-g++.exe (x86_64-posix-seh-rev0, Built by MinGW-W64 project) 8.1.0",
+        "is_64bit": true,
+        "static_winpthread_available": true
+      },
+      "msvc_cl_on_path": null
+    }
+  },
+  "python_and_pytorch": {
+    "python_version": "3.10.6",
+    "python_executable": "C:\\Users\\acer\\AppData\\Local\\Programs\\Python\\Python310\\python.exe",
+    "packages": {
+      "torch": "2.6.0+cu124",
+      "torchvision": "0.21.0+cu124",
+      "numpy": "2.2.6",
+      "matplotlib": "3.10.9",
+      "pandas": null,
+      "scipy": null,
+      "pytest": null,
+      "setuptools": "63.2.0",
+      "wheel": null,
+      "pybind11": null
+    },
+    "pytorch_cuda_available": true,
+    "pytorch_compiled_cuda_version": "12.4",
+    "cudnn_version": 90100,
+    "pytorch_device_props": {
+      "name": "NVIDIA GeForce RTX 4050 Laptop GPU",
+      "major": 8,
+      "minor": 9,
+      "total_memory_bytes": 6438780928,
+      "total_memory_mib": 6140.5,
+      "multi_processor_count": 20,
+      "l2_cache_size_bytes": 25165824
+    },
+    "pluggable_allocator_abi": {
+      "header_exists": true,
+      "header_path": "C:\\Users\\acer\\AppData\\Local\\Programs\\Python\\Python310\\Lib\\site-packages\\torch\\include\\torch\\csrc\\cuda\\CUDAPluggableAllocator.h",
+      "has_cuda_custom_allocator": true,
+      "has_cuda_change_current_allocator": true,
+      "has_mem_pool": true,
+      "has_use_mem_pool": true,
+      "header_MallocFuncType": "void*(size_t, int, cudaStream_t)",
+      "header_FreeFuncType": "void(void*, size_t, int, cudaStream_t)"
+    }
+  }
+}

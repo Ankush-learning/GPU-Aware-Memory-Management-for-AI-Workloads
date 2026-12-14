@@ -1,0 +1,16 @@
+allocator,pattern,reserved_mb,allocated_mb,free_mb,largest_free_mb,free_blocks,allocated_blocks,internal_frag_bytes,internal_frag_pct,external_frag_pct,pool_utilization_pct,cuda_malloc_calls
+naive_cuda,repeated_small,1.744,1.744,0.0,0.0,0,60,0,0.0,0.0,100.0,120
+naive_cuda,mixed_small_large,21.484,21.484,0.0,0.0,0,34,0,0.0,0.0,100.0,58
+naive_cuda,random_sizes,188.823,188.823,0.0,0.0,0,70,0,0.0,0.0,100.0,115
+naive_cuda,alternating_alloc_free,64.0,64.0,0.0,0.0,0,32,0,0.0,0.0,100.0,64
+naive_cuda,long_running_sequence,40.327,40.327,0.0,0.0,0,42,0,0.0,0.0,100.0,201
+pytorch_native,repeated_small,4.0,1.758,2.242,0.495,61,60,15000,0.8138,77.92,43.95,2
+pytorch_native,mixed_small_large,162.0,21.484,140.516,20.0,8,34,0,0.0,85.77,13.26,9
+pytorch_native,random_sizes,310.0,196.539,113.461,16.087,23,70,8091084,3.9261,85.82,63.4,20
+pytorch_native,alternating_alloc_free,140.0,64.0,76.0,14.0,32,32,0,0.0,81.58,45.71,7
+pytorch_native,long_running_sequence,114.0,41.508,72.492,20.0,29,42,1238916,2.8465,72.41,36.41,12
+gpu_aware,repeated_small,4.0,1.758,2.242,0.495,61,60,15000,0.8138,77.92,43.95,2
+gpu_aware,mixed_small_large,162.0,21.484,140.516,20.0,8,34,0,0.0,85.77,13.26,9
+gpu_aware,random_sizes,322.0,188.842,133.158,20.0,38,70,19916,0.0101,84.98,58.65,17
+gpu_aware,alternating_alloc_free,140.0,64.0,76.0,14.0,32,32,0,0.0,81.58,45.71,7
+gpu_aware,long_running_sequence,102.0,40.336,61.664,20.0,26,42,9604,0.0227,67.57,39.55,6

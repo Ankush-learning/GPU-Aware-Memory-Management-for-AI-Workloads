@@ -1,0 +1,161 @@
+{
+  "naive_cuda": {
+    "allocator": "naive_cuda",
+    "rows": [
+      {
+        "allocator": "naive_cuda",
+        "num_streams": 1,
+        "total_ops": 32,
+        "trials": 3,
+        "mean_wall_ms": 27.939,
+        "std_wall_ms": 20.276,
+        "throughput_ops_s": 1522.0,
+        "throughput_mb_s": 4042.8,
+        "cuda_malloc_calls_mean": 128.0,
+        "deferred_free_events_mean": 0.0,
+        "cross_stream_syncs_mean": 0.0,
+        "oom_count": 0,
+        "max_abs_err": 0.0,
+        "correctness_and_stream_safe": true
+      },
+      {
+        "allocator": "naive_cuda",
+        "num_streams": 2,
+        "total_ops": 64,
+        "trials": 3,
+        "mean_wall_ms": 31.51,
+        "std_wall_ms": 0.365,
+        "throughput_ops_s": 2031.3,
+        "throughput_mb_s": 5395.5,
+        "cuda_malloc_calls_mean": 264.0,
+        "deferred_free_events_mean": 0.0,
+        "cross_stream_syncs_mean": 0.0,
+        "oom_count": 0,
+        "max_abs_err": 0.0,
+        "correctness_and_stream_safe": true
+      },
+      {
+        "allocator": "naive_cuda",
+        "num_streams": 4,
+        "total_ops": 128,
+        "trials": 3,
+        "mean_wall_ms": 69.326,
+        "std_wall_ms": 0.71,
+        "throughput_ops_s": 1846.5,
+        "throughput_mb_s": 4904.7,
+        "cuda_malloc_calls_mean": 528.0,
+        "deferred_free_events_mean": 0.0,
+        "cross_stream_syncs_mean": 0.0,
+        "oom_count": 0,
+        "max_abs_err": 0.0,
+        "correctness_and_stream_safe": true
+      }
+    ]
+  },
+  "pytorch_native": {
+    "allocator": "pytorch_native",
+    "rows": [
+      {
+        "allocator": "pytorch_native",
+        "num_streams": 1,
+        "total_ops": 32,
+        "trials": 3,
+        "mean_wall_ms": 11.369,
+        "std_wall_ms": 8.325,
+        "throughput_ops_s": 3823.1,
+        "throughput_mb_s": 10155.0,
+        "cuda_malloc_calls_mean": 9.0,
+        "deferred_free_events_mean": 0.0,
+        "cross_stream_syncs_mean": 0.0,
+        "oom_count": 0,
+        "max_abs_err": 0.0,
+        "correctness_and_stream_safe": true
+      },
+      {
+        "allocator": "pytorch_native",
+        "num_streams": 2,
+        "total_ops": 64,
+        "trials": 3,
+        "mean_wall_ms": 11.32,
+        "std_wall_ms": 2.541,
+        "throughput_ops_s": 5829.1,
+        "throughput_mb_s": 15483.5,
+        "cuda_malloc_calls_mean": 17.33,
+        "deferred_free_events_mean": 0.0,
+        "cross_stream_syncs_mean": 0.0,
+        "oom_count": 0,
+        "max_abs_err": 0.0,
+        "correctness_and_stream_safe": true
+      },
+      {
+        "allocator": "pytorch_native",
+        "num_streams": 4,
+        "total_ops": 128,
+        "trials": 3,
+        "mean_wall_ms": 21.594,
+        "std_wall_ms": 7.126,
+        "throughput_ops_s": 6343.0,
+        "throughput_mb_s": 16848.6,
+        "cuda_malloc_calls_mean": 37.0,
+        "deferred_free_events_mean": 0.0,
+        "cross_stream_syncs_mean": 0.0,
+        "oom_count": 0,
+        "max_abs_err": 0.0,
+        "correctness_and_stream_safe": true
+      }
+    ]
+  },
+  "gpu_aware": {
+    "allocator": "gpu_aware",
+    "rows": [
+      {
+        "allocator": "gpu_aware",
+        "num_streams": 1,
+        "total_ops": 32,
+        "trials": 3,
+        "mean_wall_ms": 9.931,
+        "std_wall_ms": 8.981,
+        "throughput_ops_s": 5234.0,
+        "throughput_mb_s": 13902.9,
+        "cuda_malloc_calls_mean": 3.0,
+        "deferred_free_events_mean": 0.0,
+        "cross_stream_syncs_mean": 0.0,
+        "oom_count": 0,
+        "max_abs_err": 0.0,
+        "correctness_and_stream_safe": true
+      },
+      {
+        "allocator": "gpu_aware",
+        "num_streams": 2,
+        "total_ops": 64,
+        "trials": 3,
+        "mean_wall_ms": 10.293,
+        "std_wall_ms": 2.144,
+        "throughput_ops_s": 6391.4,
+        "throughput_mb_s": 16977.2,
+        "cuda_malloc_calls_mean": 6.0,
+        "deferred_free_events_mean": 8.0,
+        "cross_stream_syncs_mean": 0.0,
+        "oom_count": 0,
+        "max_abs_err": 0.0,
+        "correctness_and_stream_safe": true
+      },
+      {
+        "allocator": "gpu_aware",
+        "num_streams": 4,
+        "total_ops": 128,
+        "trials": 3,
+        "mean_wall_ms": 17.802,
+        "std_wall_ms": 0.799,
+        "throughput_ops_s": 7200.1,
+        "throughput_mb_s": 19125.3,
+        "cuda_malloc_calls_mean": 14.0,
+        "deferred_free_events_mean": 16.0,
+        "cross_stream_syncs_mean": 0.0,
+        "oom_count": 0,
+        "max_abs_err": 0.0,
+        "correctness_and_stream_safe": true
+      }
+    ]
+  }
+}

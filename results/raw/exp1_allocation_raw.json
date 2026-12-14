@@ -1,0 +1,227 @@
+{
+  "naive_cuda": {
+    "allocator": "naive_cuda",
+    "rows": [
+      {
+        "allocator": "naive_cuda",
+        "size_label": "4 KiB",
+        "size_bytes": 4096,
+        "iters_total": 240,
+        "mean_alloc_us": 58.503,
+        "std_alloc_us": 21.242,
+        "p50_alloc_us": 51.15,
+        "p95_alloc_us": 89.325,
+        "mean_free_us": 185.963,
+        "p50_free_us": 170.75,
+        "p95_free_us": 249.22,
+        "cuda_malloc_calls": 240
+      },
+      {
+        "allocator": "naive_cuda",
+        "size_label": "64 KiB",
+        "size_bytes": 65536,
+        "iters_total": 240,
+        "mean_alloc_us": 68.3,
+        "std_alloc_us": 90.799,
+        "p50_alloc_us": 53.75,
+        "p95_alloc_us": 120.565,
+        "mean_free_us": 184.557,
+        "p50_free_us": 170.8,
+        "p95_free_us": 254.98,
+        "cuda_malloc_calls": 240
+      },
+      {
+        "allocator": "naive_cuda",
+        "size_label": "1 MiB",
+        "size_bytes": 1048576,
+        "iters_total": 240,
+        "mean_alloc_us": 62.646,
+        "std_alloc_us": 31.19,
+        "p50_alloc_us": 51.65,
+        "p95_alloc_us": 116.95,
+        "mean_free_us": 182.823,
+        "p50_free_us": 170.4,
+        "p95_free_us": 257.045,
+        "cuda_malloc_calls": 240
+      },
+      {
+        "allocator": "naive_cuda",
+        "size_label": "8 MiB",
+        "size_bytes": 8388608,
+        "iters_total": 240,
+        "mean_alloc_us": 86.175,
+        "std_alloc_us": 281.351,
+        "p50_alloc_us": 58.45,
+        "p95_alloc_us": 140.475,
+        "mean_free_us": 360.498,
+        "p50_free_us": 337.2,
+        "p95_free_us": 474.275,
+        "cuda_malloc_calls": 240
+      },
+      {
+        "allocator": "naive_cuda",
+        "size_label": "32 MiB",
+        "size_bytes": 33554432,
+        "iters_total": 240,
+        "mean_alloc_us": 136.002,
+        "std_alloc_us": 370.979,
+        "p50_alloc_us": 91.75,
+        "p95_alloc_us": 249.03,
+        "mean_free_us": 1092.873,
+        "p50_free_us": 1048.35,
+        "p95_free_us": 1376.13,
+        "cuda_malloc_calls": 240
+      }
+    ]
+  },
+  "pytorch_native": {
+    "allocator": "pytorch_native",
+    "rows": [
+      {
+        "allocator": "pytorch_native",
+        "size_label": "4 KiB",
+        "size_bytes": 4096,
+        "iters_total": 240,
+        "mean_alloc_us": 2.084,
+        "std_alloc_us": 0.656,
+        "p50_alloc_us": 1.9,
+        "p95_alloc_us": 2.6,
+        "mean_free_us": 0.468,
+        "p50_free_us": 0.5,
+        "p95_free_us": 0.6,
+        "cuda_malloc_calls": 0
+      },
+      {
+        "allocator": "pytorch_native",
+        "size_label": "64 KiB",
+        "size_bytes": 65536,
+        "iters_total": 240,
+        "mean_alloc_us": 2.01,
+        "std_alloc_us": 0.508,
+        "p50_alloc_us": 1.9,
+        "p95_alloc_us": 2.2,
+        "mean_free_us": 0.458,
+        "p50_free_us": 0.4,
+        "p95_free_us": 0.5,
+        "cuda_malloc_calls": 0
+      },
+      {
+        "allocator": "pytorch_native",
+        "size_label": "1 MiB",
+        "size_bytes": 1048576,
+        "iters_total": 240,
+        "mean_alloc_us": 2.182,
+        "std_alloc_us": 0.633,
+        "p50_alloc_us": 2.0,
+        "p95_alloc_us": 2.7,
+        "mean_free_us": 0.499,
+        "p50_free_us": 0.5,
+        "p95_free_us": 0.605,
+        "cuda_malloc_calls": 0
+      },
+      {
+        "allocator": "pytorch_native",
+        "size_label": "8 MiB",
+        "size_bytes": 8388608,
+        "iters_total": 240,
+        "mean_alloc_us": 1.979,
+        "std_alloc_us": 0.37,
+        "p50_alloc_us": 1.9,
+        "p95_alloc_us": 2.1,
+        "mean_free_us": 0.468,
+        "p50_free_us": 0.5,
+        "p95_free_us": 0.5,
+        "cuda_malloc_calls": 0
+      },
+      {
+        "allocator": "pytorch_native",
+        "size_label": "32 MiB",
+        "size_bytes": 33554432,
+        "iters_total": 240,
+        "mean_alloc_us": 2.316,
+        "std_alloc_us": 0.862,
+        "p50_alloc_us": 1.8,
+        "p95_alloc_us": 3.6,
+        "mean_free_us": 0.483,
+        "p50_free_us": 0.4,
+        "p95_free_us": 0.8,
+        "cuda_malloc_calls": 0
+      }
+    ]
+  },
+  "gpu_aware": {
+    "allocator": "gpu_aware",
+    "rows": [
+      {
+        "allocator": "gpu_aware",
+        "size_label": "4 KiB",
+        "size_bytes": 4096,
+        "iters_total": 240,
+        "mean_alloc_us": 2.246,
+        "std_alloc_us": 0.285,
+        "p50_alloc_us": 2.2,
+        "p95_alloc_us": 2.4,
+        "mean_free_us": 0.76,
+        "p50_free_us": 0.8,
+        "p95_free_us": 0.8,
+        "cuda_malloc_calls": 0
+      },
+      {
+        "allocator": "gpu_aware",
+        "size_label": "64 KiB",
+        "size_bytes": 65536,
+        "iters_total": 240,
+        "mean_alloc_us": 2.202,
+        "std_alloc_us": 0.129,
+        "p50_alloc_us": 2.2,
+        "p95_alloc_us": 2.3,
+        "mean_free_us": 0.739,
+        "p50_free_us": 0.8,
+        "p95_free_us": 0.8,
+        "cuda_malloc_calls": 0
+      },
+      {
+        "allocator": "gpu_aware",
+        "size_label": "1 MiB",
+        "size_bytes": 1048576,
+        "iters_total": 240,
+        "mean_alloc_us": 2.24,
+        "std_alloc_us": 0.444,
+        "p50_alloc_us": 2.1,
+        "p95_alloc_us": 2.805,
+        "mean_free_us": 0.921,
+        "p50_free_us": 0.6,
+        "p95_free_us": 0.8,
+        "cuda_malloc_calls": 0
+      },
+      {
+        "allocator": "gpu_aware",
+        "size_label": "8 MiB",
+        "size_bytes": 8388608,
+        "iters_total": 240,
+        "mean_alloc_us": 2.15,
+        "std_alloc_us": 0.626,
+        "p50_alloc_us": 2.1,
+        "p95_alloc_us": 2.2,
+        "mean_free_us": 0.627,
+        "p50_free_us": 0.6,
+        "p95_free_us": 0.7,
+        "cuda_malloc_calls": 0
+      },
+      {
+        "allocator": "gpu_aware",
+        "size_label": "32 MiB",
+        "size_bytes": 33554432,
+        "iters_total": 240,
+        "mean_alloc_us": 1.867,
+        "std_alloc_us": 0.13,
+        "p50_alloc_us": 1.8,
+        "p95_alloc_us": 2.0,
+        "mean_free_us": 0.492,
+        "p50_free_us": 0.5,
+        "p95_free_us": 0.6,
+        "cuda_malloc_calls": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,7 @@
+allocator,model,batch_size,input_spec,precision,optimizer,timed_steps_total,mean_step_ms,std_step_ms,p50_step_ms,p95_step_ms,est_epoch_100steps_s_mean,est_epoch_100steps_s_std,samples_per_sec_mean,samples_per_sec_std,peak_allocated_mb,peak_reserved_mb,physical_vram_peak_used_mb,cuda_malloc_calls_mean,cache_hit_rate_pct,oom_count,final_loss_mean
+naive_cuda,resnet18,32,3x224x224,fp32,AdamW,30,201.241,7.467,200.316,215.581,20.124,0.37,159.05,2.96,863.55,863.55,1362.5,4499.7,0.0,0,0.0013
+naive_cuda,transformer,16,"seq_len=128,vocab=8192",fp32,AdamW,30,103.574,5.419,102.408,115.437,10.357,0.082,154.49,1.22,509.58,509.58,1302.5,5205.0,0.0,0,6.1812
+pytorch_native,resnet18,32,3x224x224,fp32,AdamW,30,75.611,0.346,75.475,76.344,7.561,0.008,423.22,0.46,866.96,1307.33,2411.83,48.7,98.92,0,0.0013
+pytorch_native,transformer,16,"seq_len=128,vocab=8192",fp32,AdamW,30,22.375,0.342,22.373,22.854,2.237,0.019,715.12,5.94,509.58,580.0,1684.5,45.0,99.14,0,6.1812
+gpu_aware,resnet18,32,3x224x224,fp32,AdamW,30,75.715,0.279,75.676,76.076,7.571,0.017,422.64,0.95,863.58,1304.0,2408.5,37.7,99.17,0,0.0013
+gpu_aware,transformer,16,"seq_len=128,vocab=8192",fp32,AdamW,30,22.43,0.272,22.453,22.888,2.243,0.005,713.35,1.72,509.58,540.0,1644.5,14.0,99.73,0,6.1812

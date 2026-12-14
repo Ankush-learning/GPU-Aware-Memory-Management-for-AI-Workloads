@@ -1,0 +1,10 @@
+allocator,num_streams,total_ops,trials,mean_wall_ms,std_wall_ms,throughput_ops_s,throughput_mb_s,cuda_malloc_calls_mean,deferred_free_events_mean,cross_stream_syncs_mean,oom_count,max_abs_err,correctness_and_stream_safe
+naive_cuda,1,32,3,27.939,20.276,1522.0,4042.8,128.0,0.0,0.0,0,0.0,True
+naive_cuda,2,64,3,31.51,0.365,2031.3,5395.5,264.0,0.0,0.0,0,0.0,True
+naive_cuda,4,128,3,69.326,0.71,1846.5,4904.7,528.0,0.0,0.0,0,0.0,True
+pytorch_native,1,32,3,11.369,8.325,3823.1,10155.0,9.0,0.0,0.0,0,0.0,True
+pytorch_native,2,64,3,11.32,2.541,5829.1,15483.5,17.33,0.0,0.0,0,0.0,True
+pytorch_native,4,128,3,21.594,7.126,6343.0,16848.6,37.0,0.0,0.0,0,0.0,True
+gpu_aware,1,32,3,9.931,8.981,5234.0,13902.9,3.0,0.0,0.0,0,0.0,True
+gpu_aware,2,64,3,10.293,2.144,6391.4,16977.2,6.0,8.0,0.0,0,0.0,True
+gpu_aware,4,128,3,17.802,0.799,7200.1,19125.3,14.0,16.0,0.0,0,0.0,True

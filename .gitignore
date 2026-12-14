@@ -1,0 +1,26 @@
+# Build artifacts
+build/
+dist/
+python/gpu_aware/_lib/
+*.egg-info/
+*.o
+*.obj
+*.dll
+*.so
+*.dylib
+*.lib
+*.a
+*.exp
+*.pdb
+
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+
+# IDE
+.vscode/
+.idea/

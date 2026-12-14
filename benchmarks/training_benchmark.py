@@ -1,0 +1,242 @@
+"""
+Experiment 5: Real AI Model Training Benchmark (ResNet-18 & SmallTransformerLM).
+
+Compares Naive CUDA, PyTorch Native CUDACachingAllocator, and GPU-Aware Allocator
+under identical seeds, model configurations, batch sizes, FP32 precision, and AdamW.
+Times every step with CUDA Events and captures peak allocated/reserved/physical VRAM.
+"""
+
+import argparse
+import gc
+import math
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+import numpy as np
+import torch
+import torch.nn as nn
+from benchmarks._common import (
+    ALLOCATORS,
+    PROCESSED_DIR,
+    RAW_DIR,
+    activate_allocator,
+    collect_memory_snapshot,
+    empty_allocator_cache,
+    reset_allocator_counters,
+    run_allocator_subprocesses,
+    write_csv,
+    write_json,
+)
+import gpu_aware
+from models.resnet import build_resnet, make_synthetic_vision_batch
+from models.transformer import build_transformer, make_synthetic_sequence_batch
+
+WORKLOAD_CONFIGS = [
+    {
+        "model_name": "resnet18",
+        "batch_size": 32,
+        "input_spec": "3x224x224",
+        "precision": "fp32",
+        "optimizer": "AdamW",
+        "warmup_steps": 3,
+        "timed_steps": 10,
+        "trials": 3,
+    },
+    {
+        "model_name": "transformer",
+        "batch_size": 16,
+        "input_spec": "seq_len=128,vocab=8192",
+        "precision": "fp32",
+        "optimizer": "AdamW",
+        "warmup_steps": 3,
+        "timed_steps": 10,
+        "trials": 3,
+    },
+]
+
+
+def _build_workload(cfg: dict, seed: int):
+    name = cfg["model_name"]
+    bs = cfg["batch_size"]
+    torch.manual_seed(seed)
+    if name == "resnet18":
+        model = build_resnet("resnet18", num_classes=1000, device="cuda")
+        x, y = make_synthetic_vision_batch(bs, image_size=224, num_classes=1000, seed=seed, device="cuda")
+    elif name == "transformer":
+        model = build_transformer(
+            vocab_size=8192,
+            d_model=256,
+            nhead=8,
+            num_layers=4,
+            dim_feedforward=1024,
+            max_seq_len=256,
+            device="cuda",
+        )
+        x, y = make_synthetic_sequence_batch(bs, seq_len=128, vocab_size=8192, seed=seed, device="cuda")
+    else:
+        raise ValueError(f"Unknown model: {name}")
+
+    model.train()
+    opt = torch.optim.AdamW(model.parameters(), lr=1e-3)
+    crit = nn.CrossEntropyLoss()
+    return model, opt, crit, x, y
+
+
+def _step_fn(model_name: str, model: nn.Module, opt: torch.optim.Optimizer, crit: nn.Module, x: torch.Tensor, y: torch.Tensor) -> float:
+    opt.zero_grad(set_to_none=True)
+    logits = model(x)
+    if model_name == "transformer":
+        loss = crit(logits.view(-1, logits.size(-1)), y.view(-1))
+    else:
+        loss = crit(logits, y)
+    loss.backward()
+    opt.step()
+    return float(loss.detach().cpu().item())
+
+
+def run_worker(allocator_name: str) -> dict:
+    activate_allocator(allocator_name)
+    torch.cuda.init()
+    rows = []
+
+    for cfg in WORKLOAD_CONFIGS:
+        m_name = cfg["model_name"]
+        bs = cfg["batch_size"]
+        warmup = cfg["warmup_steps"]
+        timed = cfg["timed_steps"]
+        trials = cfg["trials"]
+
+        all_step_ms = []
+        epoch_times_s = []
+        trial_throughputs = []
+        peak_alloc_mbs = []
+        peak_res_mbs = []
+        phys_peak_used_mbs = []
+        malloc_calls_list = []
+        hit_rates_list = []
+        final_losses = []
+        oom_total = 0
+
+        for trial in range(trials):
+            empty_allocator_cache(allocator_name)
+            reset_allocator_counters(allocator_name)
+            snap_start = collect_memory_snapshot(allocator_name)
+
+            model, opt, crit, x, y = _build_workload(cfg, seed=500 + trial)
+            _, phys_total_b = torch.cuda.mem_get_info(0)
+            phys_min_free_b = phys_total_b
+
+            # Warmup steps
+            for _ in range(warmup):
+                _step_fn(m_name, model, opt, crit, x, y)
+            torch.cuda.synchronize()
+
+            ev_s = torch.cuda.Event(enable_timing=True)
+            ev_e = torch.cuda.Event(enable_timing=True)
+
+            step_ms_this_trial = []
+            last_loss = 0.0
+            for _ in range(timed):
+                ev_s.record()
+                opt.zero_grad(set_to_none=True)
+                logits = model(x)
+                if m_name == "transformer":
+                    loss = crit(logits.view(-1, logits.size(-1)), y.view(-1))
+                else:
+                    loss = crit(logits, y)
+                loss.backward()
+                free_now, _ = torch.cuda.mem_get_info(0)
+                phys_min_free_b = min(phys_min_free_b, free_now)
+                opt.step()
+                ev_e.record()
+                torch.cuda.synchronize()
+                step_ms_this_trial.append(float(ev_s.elapsed_time(ev_e)))
+                last_loss = float(loss.detach().cpu().item())
+
+            if not math.isfinite(last_loss):
+                raise RuntimeError(f"Non-finite loss in {m_name} with {allocator_name}: {last_loss}")
+
+            snap_end = collect_memory_snapshot(allocator_name)
+            all_step_ms.extend(step_ms_this_trial)
+            mean_trial_step_ms = float(np.mean(step_ms_this_trial))
+            epoch_times_s.append((mean_trial_step_ms * 100.0) / 1000.0)
+            trial_throughputs.append(bs / (mean_trial_step_ms / 1000.0))
+            peak_alloc_mbs.append(snap_end["peak_allocated_bytes"] / (1024 ** 2))
+            peak_res_mbs.append(snap_end["peak_reserved_bytes"] / (1024 ** 2))
+            phys_peak_used_mbs.append((phys_total_b - phys_min_free_b) / (1024 ** 2))
+            malloc_calls_list.append(max(0, snap_end["cuda_malloc_calls"] - snap_start["cuda_malloc_calls"]))
+            hit_rates_list.append(snap_end["cache_hit_rate"] * 100.0)
+            final_losses.append(last_loss)
+            oom_total += snap_end["oom_events"]
+
+            del model, opt, crit, x, y, logits, loss, ev_s, ev_e
+            gc.collect()
+            empty_allocator_cache(allocator_name)
+
+        if allocator_name == "gpu_aware" and not gpu_aware.validate_invariants(0):
+            raise RuntimeError(f"Invariant check failed after training {m_name}")
+
+        step_arr = np.asarray(all_step_ms, dtype=np.float64)
+        rows.append({
+            "allocator": allocator_name,
+            "model": m_name,
+            "batch_size": bs,
+            "input_spec": cfg["input_spec"],
+            "precision": cfg["precision"],
+            "optimizer": cfg["optimizer"],
+            "timed_steps_total": timed * trials,
+            "mean_step_ms": round(float(np.mean(step_arr)), 3),
+            "std_step_ms": round(float(np.std(step_arr, ddof=1)), 3),
+            "p50_step_ms": round(float(np.percentile(step_arr, 50)), 3),
+            "p95_step_ms": round(float(np.percentile(step_arr, 95)), 3),
+            "est_epoch_100steps_s_mean": round(float(np.mean(epoch_times_s)), 3),
+            "est_epoch_100steps_s_std": round(float(np.std(epoch_times_s, ddof=1)), 3),
+            "samples_per_sec_mean": round(float(np.mean(trial_throughputs)), 2),
+            "samples_per_sec_std": round(float(np.std(trial_throughputs, ddof=1)), 2),
+            "peak_allocated_mb": round(float(np.mean(peak_alloc_mbs)), 2),
+            "peak_reserved_mb": round(float(np.mean(peak_res_mbs)), 2),
+            "physical_vram_peak_used_mb": round(float(np.mean(phys_peak_used_mbs)), 2),
+            "cuda_malloc_calls_mean": round(float(np.mean(malloc_calls_list)), 1),
+            "cache_hit_rate_pct": round(float(np.mean(hit_rates_list)), 2),
+            "oom_count": oom_total,
+            "final_loss_mean": round(float(np.mean(final_losses)), 4),
+        })
+
+    return {"allocator": allocator_name, "rows": rows}
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--allocator", type=str, default=None)
+    parser.add_argument("--worker-out", type=str, default=None)
+    args = parser.parse_args()
+
+    if args.allocator:
+        res = run_worker(args.allocator)
+        write_json(Path(args.worker_out), res)
+        return
+
+    print("=== Running Experiment 5: Real AI Model Training Benchmark ===")
+    worker_results = run_allocator_subprocesses(Path(__file__), ALLOCATORS)
+    all_rows = []
+    for alloc in ALLOCATORS:
+        all_rows.extend(worker_results[alloc]["rows"])
+
+    write_json(RAW_DIR / "exp5_training_raw.json", worker_results)
+    write_csv(PROCESSED_DIR / "exp5_training_benchmark.csv", all_rows)
+
+    for r in all_rows:
+        print(
+            f"  {r['allocator']:14s} | {r['model']:11s} (BS={r['batch_size']}) | "
+            f"step={r['mean_step_ms']:6.2f} +/- {r['std_step_ms']:4.2f} ms | "
+            f"samples/s={r['samples_per_sec_mean']:6.1f} | "
+            f"peak_res={r['peak_reserved_mb']:6.1f} MiB | cudaMallocs={r['cuda_malloc_calls_mean']:6.1f}"
+        )
+
+
+if __name__ == "__main__":
+    main()
