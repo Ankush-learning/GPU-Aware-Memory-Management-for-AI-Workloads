@@ -39,25 +39,12 @@ SIZES = [
 ]
 
 
-def run_worker(
-    allocator_name: str,
-    warmup: int = 10,
-    iters: int = 80,
-    trials: int = 3,
-    selected_sizes: list[str] | None = None,
-) -> dict:
+def run_worker(allocator_name: str, warmup: int = 10, iters: int = 80, trials: int = 3) -> dict:
     activate_allocator(allocator_name)
     torch.cuda.init()
     rows = []
 
-    sizes = SIZES
-    if selected_sizes:
-        wanted = {s.strip() for s in selected_sizes if s.strip()}
-        sizes = [item for item in SIZES if item[0] in wanted]
-        if not sizes:
-            raise ValueError(f"No valid sizes matched: {selected_sizes}")
-
-    for label, nbytes in sizes:
+    for label, nbytes in SIZES:
         n_floats = nbytes // 4
         all_alloc_us = []
         all_free_us = []
@@ -115,43 +102,21 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--allocator", type=str, default=None)
     parser.add_argument("--worker-out", type=str, default=None)
-    parser.add_argument("--allocators", type=str, default=None, help="Comma-separated allocators")
-    parser.add_argument("--sizes", type=str, default=None, help="Comma-separated size labels")
-    parser.add_argument("--iters", type=int, default=80)
-    parser.add_argument("--trials", type=int, default=3)
-    parser.add_argument("--warmup", type=int, default=10)
-    parser.add_argument("--out-dir", type=str, default=None)
     args = parser.parse_args()
 
-    selected_sizes = [s.strip() for s in args.sizes.split(",")] if args.sizes else None
-
     if args.allocator:
-        res = run_worker(
-            args.allocator,
-            warmup=args.warmup,
-            iters=args.iters,
-            trials=args.trials,
-            selected_sizes=selected_sizes,
-        )
+        res = run_worker(args.allocator)
         write_json(Path(args.worker_out), res)
         return
 
-    allocs = [a.strip() for a in args.allocators.split(",") if a.strip()] if args.allocators else ALLOCATORS
-    extra_args = ["--iters", str(args.iters), "--trials", str(args.trials), "--warmup", str(args.warmup)]
-    if args.sizes:
-        extra_args.extend(["--sizes", args.sizes])
-
-    raw_dir = Path(args.out_dir) / "raw" if args.out_dir else RAW_DIR
-    proc_dir = Path(args.out_dir) / "processed" if args.out_dir else PROCESSED_DIR
-
     print("=== Running Experiment 1: Allocation Overhead Benchmark ===")
-    worker_results = run_allocator_subprocesses(Path(__file__), allocs, extra_args=extra_args)
+    worker_results = run_allocator_subprocesses(Path(__file__), ALLOCATORS)
     all_rows = []
-    for alloc in allocs:
+    for alloc in ALLOCATORS:
         all_rows.extend(worker_results[alloc]["rows"])
 
-    write_json(raw_dir / "exp1_allocation_raw.json", worker_results)
-    write_csv(proc_dir / "exp1_allocation_overhead.csv", all_rows)
+    write_json(RAW_DIR / "exp1_allocation_raw.json", worker_results)
+    write_csv(PROCESSED_DIR / "exp1_allocation_overhead.csv", all_rows)
 
     for r in all_rows:
         print(

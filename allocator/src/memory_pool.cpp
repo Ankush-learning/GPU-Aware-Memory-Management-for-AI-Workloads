@@ -1,36 +1,12 @@
 #include "memory_pool.h"
 
 #include <algorithm>
-#include <chrono>
-#include <iomanip>
 #include <limits>
-#include <sstream>
 #include <stdexcept>
 
 namespace gpu_aware {
 
 namespace {
-
-inline uint64_t steady_now_ns() noexcept {
-    return static_cast<uint64_t>(
-        std::chrono::duration_cast<std::chrono::nanoseconds>(
-            std::chrono::steady_clock::now().time_since_epoch()
-        ).count()
-    );
-}
-
-std::string json_escape(const std::string& s) {
-    std::string out;
-    out.reserve(s.size() + 4);
-    for (char c : s) {
-        if (c == '"') out += "\\\"";
-        else if (c == '\\') out += "\\\\";
-        else if (c == '\n') out += "\\n";
-        else if (c == '\r') out += "\\r";
-        else out += c;
-    }
-    return out;
-}
 
 class DeviceGuard {
 public:
@@ -40,22 +16,15 @@ public:
         }
         auto& rt = CudaRuntime::instance();
         if (!rt.is_available()) {
-            valid_ = false;
             return;
         }
         int cur = -1;
-        if (rt.get_device(&cur) != kCudaSuccess) {
-            rt.get_last_error();
-            valid_ = false;
-            return;
-        }
-        if (cur != target_device_) {
+        if (rt.get_device(&cur) == kCudaSuccess && cur != target_device_) {
             if (rt.set_device(target_device_) == kCudaSuccess) {
                 prev_device_ = cur;
                 switched_ = true;
             } else {
                 rt.get_last_error();
-                valid_ = false;
             }
         }
     }
@@ -69,8 +38,6 @@ public:
         }
     }
 
-    bool valid() const noexcept { return valid_; }
-
     DeviceGuard(const DeviceGuard&) = delete;
     DeviceGuard& operator=(const DeviceGuard&) = delete;
 
@@ -78,7 +45,6 @@ private:
     int target_device_ = 0;
     int prev_device_ = 0;
     bool switched_ = false;
-    bool valid_ = true;
 };
 
 } // namespace
@@ -86,17 +52,10 @@ private:
 DeviceMemoryPool::DeviceMemoryPool(int device_id, const MemoryPoolConfig& config)
     : device_id_(device_id),
       config_(config),
-      block_manager_(config.block_config),
-      controller_(config.adaptive_config) {
+      block_manager_(config.block_config) {
     if (config_.memory_fraction <= 0.0 || config_.memory_fraction > 1.0) {
         throw std::invalid_argument("DeviceMemoryPool memory_fraction must be in (0.0, 1.0]");
     }
-    PolicyState init_pol;
-    init_pol.min_split_bytes = config_.block_config.min_split_bytes;
-    init_pol.small_slab_bytes = config_.small_slab_bytes;
-    init_pol.large_slab_bytes = config_.large_slab_bytes;
-    init_pol.retention_threshold = config_.adaptive_config.retention_threshold;
-    controller_.configure(config_.adaptive_config, init_pol);
 }
 
 DeviceMemoryPool::~DeviceMemoryPool() {
@@ -264,26 +223,10 @@ void DeviceMemoryPool::process_events_locked() {
     while (idx < pending_frees_.size()) {
         PendingFreeEntry& entry = pending_frees_[idx];
         bool all_ready = true;
-        bool entry_failed = false;
 
         std::size_t ev_i = 0;
         while (ev_i < entry.events.size()) {
             cudaEvent_t ev = entry.events[ev_i];
-            if (ev == nullptr) {
-                // Null sentinel means a prior fallback failed; must verify via device_synchronize
-                if (rt.device_synchronize() == kCudaSuccess) {
-                    cross_stream_syncs_ += 1;
-                    entry.events.erase(entry.events.begin() + static_cast<std::ptrdiff_t>(ev_i));
-                } else {
-                    rt.get_last_error();
-                    cuda_errors_ += 1;
-                    all_ready = false;
-                    entry_failed = true;
-                    ++ev_i;
-                }
-                continue;
-            }
-
             const cudaError_t q = rt.event_query(ev);
             if (q == kCudaSuccess) {
                 recycle_event_locked(ev);
@@ -292,24 +235,14 @@ void DeviceMemoryPool::process_events_locked() {
                 all_ready = false;
                 ++ev_i;
             } else {
-                // Unexpected CUDA event query error: never treat as completed without fallback sync
                 rt.get_last_error();
+                recycle_event_locked(ev);
+                entry.events.erase(entry.events.begin() + static_cast<std::ptrdiff_t>(ev_i));
                 cuda_errors_ += 1;
-                if (rt.event_synchronize(ev) == kCudaSuccess || rt.device_synchronize() == kCudaSuccess) {
-                    cross_stream_syncs_ += 1;
-                    recycle_event_locked(ev);
-                    entry.events.erase(entry.events.begin() + static_cast<std::ptrdiff_t>(ev_i));
-                } else {
-                    rt.get_last_error();
-                    cuda_errors_ += 1;
-                    all_ready = false;
-                    entry_failed = true;
-                    ++ev_i;
-                }
             }
         }
 
-        if (all_ready && !entry_failed && entry.events.empty()) {
+        if (all_ready && entry.events.empty()) {
             block_manager_.complete_deferred_free(entry.ptr, /*make_stream_neutral=*/true);
             completed_free_events_ += 1;
             pending_frees_.erase(pending_frees_.begin() + static_cast<std::ptrdiff_t>(idx));
@@ -324,58 +257,22 @@ void DeviceMemoryPool::drain_all_pending_events_locked() {
         return;
     }
     auto& rt = CudaRuntime::instance();
-    std::deque<PendingFreeEntry> remaining;
-
     while (!pending_frees_.empty()) {
         PendingFreeEntry entry = std::move(pending_frees_.front());
         pending_frees_.pop_front();
-        bool all_synced = true;
-
-        std::size_t ev_i = 0;
-        while (ev_i < entry.events.size()) {
-            cudaEvent_t ev = entry.events[ev_i];
-            if (ev == nullptr) {
-                if (rt.device_synchronize() == kCudaSuccess) {
-                    cross_stream_syncs_ += 1;
-                    entry.events.erase(entry.events.begin() + static_cast<std::ptrdiff_t>(ev_i));
-                } else {
+        for (cudaEvent_t ev : entry.events) {
+            if (ev != nullptr) {
+                const cudaError_t rc = rt.event_synchronize(ev);
+                if (rc != kCudaSuccess) {
                     rt.get_last_error();
                     cuda_errors_ += 1;
-                    all_synced = false;
-                    ++ev_i;
                 }
-                continue;
-            }
-
-            const cudaError_t rc = rt.event_synchronize(ev);
-            if (rc == kCudaSuccess) {
                 recycle_event_locked(ev);
-                entry.events.erase(entry.events.begin() + static_cast<std::ptrdiff_t>(ev_i));
-            } else {
-                rt.get_last_error();
-                cuda_errors_ += 1;
-                if (rt.device_synchronize() == kCudaSuccess) {
-                    cross_stream_syncs_ += 1;
-                    recycle_event_locked(ev);
-                    entry.events.erase(entry.events.begin() + static_cast<std::ptrdiff_t>(ev_i));
-                } else {
-                    rt.get_last_error();
-                    cuda_errors_ += 1;
-                    all_synced = false;
-                    ++ev_i;
-                }
             }
         }
-
-        if (all_synced && entry.events.empty()) {
-            block_manager_.complete_deferred_free(entry.ptr, /*make_stream_neutral=*/true);
-            completed_free_events_ += 1;
-        } else {
-            remaining.push_back(std::move(entry));
-        }
+        block_manager_.complete_deferred_free(entry.ptr, /*make_stream_neutral=*/true);
+        completed_free_events_ += 1;
     }
-
-    pending_frees_ = std::move(remaining);
 }
 
 void* DeviceMemoryPool::allocate(std::size_t requested_bytes, cudaStream_t stream) {
@@ -390,76 +287,15 @@ void* DeviceMemoryPool::allocate(std::size_t requested_bytes, cudaStream_t strea
 
     std::lock_guard<std::mutex> lock(mutex_);
     DeviceGuard guard(device_id_);
-    if (!guard.valid()) {
-        cuda_errors_ += 1;
-        return nullptr;
-    }
 
     process_events_locked();
-
-    const bool adaptive_active = config_.adaptive_config.enable_adaptive ||
-                                 config_.adaptive_config.enable_predictive_reclamation ||
-                                 config_.adaptive_config.enable_lifetime_awareness ||
-                                 config_.enable_telemetry_logs;
-    const uint64_t ts_ns = adaptive_active ? steady_now_ns() : 0;
-    const bool use_first_fit = config_.adaptive_config.enable_adaptive &&
-                               (controller_.policy().search_strategy == SearchStrategy::kFirstFit);
-    const bool use_lifetime = config_.adaptive_config.enable_lifetime_awareness;
-    if (config_.adaptive_config.enable_adaptive) {
-        block_manager_.set_min_split_bytes(controller_.policy().min_split_bytes);
-        config_.small_slab_bytes = controller_.policy().small_slab_bytes;
-    }
 
     // 1. Fast path: reuse an existing free block compatible with this stream
     AllocateResult res = block_manager_.allocate(
         requested_bytes,
         stream,
-        config_.enable_stream_safety,
-        use_first_fit,
-        use_lifetime,
-        ts_ns,
-        config_.enable_telemetry_logs
+        config_.enable_stream_safety
     );
-
-    if (adaptive_active) {
-        const FragmentationMetrics frag = block_manager_.fragmentation_metrics();
-        controller_.record_alloc(
-            requested_bytes,
-            stream,
-            res.success,
-            ts_ns,
-            frag.internal_fragmentation_ratio,
-            frag.external_fragmentation_ratio,
-            frag.total_reserved_bytes,
-            frag.total_free_bytes,
-            0,
-            0,
-            oom_events_
-        );
-        if (controller_.evaluate_and_adapt(
-                ts_ns,
-                frag.total_reserved_bytes,
-                frag.total_free_bytes,
-                0,
-                0,
-                oom_events_)) {
-            const uint64_t r_start = steady_now_ns();
-            const std::size_t reclaimed = reclaim_free_segments_locked();
-            const double lat_us = static_cast<double>(steady_now_ns() - r_start) / 1000.0;
-            if (reclaimed > 0) {
-                controller_.record_reclamation(
-                    ts_ns,
-                    reclaimed,
-                    lat_us,
-                    "Predicted memory pressure exceeded threshold"
-                );
-                if (config_.enable_telemetry_logs) {
-                    block_manager_.record_timeline_event(ts_ns, "reclaim", 0, reclaimed, 0, stream);
-                }
-            }
-        }
-    }
-
     if (res.success) {
         return res.ptr;
     }
@@ -533,22 +369,12 @@ FreeStatus DeviceMemoryPool::deallocate(void* ptr, std::size_t size, cudaStream_
 
     std::lock_guard<std::mutex> lock(mutex_);
     DeviceGuard guard(device_id_);
-    if (!guard.valid()) {
-        cuda_errors_ += 1;
-        return FreeStatus::kDeviceMismatch;
-    }
 
     process_events_locked();
 
-    const bool track_life = config_.adaptive_config.enable_adaptive ||
-                            config_.adaptive_config.enable_predictive_reclamation ||
-                            config_.adaptive_config.enable_lifetime_awareness ||
-                            config_.enable_telemetry_logs;
-    const uint64_t ts_ns = track_life ? steady_now_ns() : 0;
-
     MemoryBlock blk;
     if (!block_manager_.lookup_block(ptr, &blk) || !blk.allocated) {
-        return block_manager_.free_block(ptr, device_id_, /*defer_coalesce=*/false, nullptr, nullptr, nullptr, ts_ns, config_.enable_telemetry_logs);
+        return block_manager_.free_block(ptr, device_id_, /*defer_coalesce=*/false);
     }
 
     std::vector<cudaStream_t> extra_streams;
@@ -561,23 +387,11 @@ FreeStatus DeviceMemoryPool::deallocate(void* ptr, std::size_t size, cudaStream_
     const bool cross_stream = config_.enable_stream_safety &&
                               (!extra_streams.empty() || stream != blk.stream);
 
-    uint64_t alloc_ts = 0;
     if (!cross_stream) {
-        const FreeStatus fst = block_manager_.free_block(
-            ptr, device_id_, /*defer_coalesce=*/false, nullptr, nullptr, &alloc_ts, ts_ns, config_.enable_telemetry_logs
-        );
-        if (fst == FreeStatus::kOk && track_life && alloc_ts > 0 && ts_ns > alloc_ts) {
-            controller_.record_free(ts_ns - alloc_ts, ts_ns);
-        }
-        return fst;
+        return block_manager_.free_block(ptr, device_id_, /*defer_coalesce=*/false);
     }
 
-    const FreeStatus st = block_manager_.free_block(
-        ptr, device_id_, /*defer_coalesce=*/true, nullptr, nullptr, &alloc_ts, ts_ns, config_.enable_telemetry_logs
-    );
-    if (st == FreeStatus::kOk && track_life && alloc_ts > 0 && ts_ns > alloc_ts) {
-        controller_.record_free(ts_ns - alloc_ts, ts_ns);
-    }
+    const FreeStatus st = block_manager_.free_block(ptr, device_id_, /*defer_coalesce=*/true);
     if (st != FreeStatus::kOk) {
         return st;
     }
@@ -600,47 +414,25 @@ FreeStatus DeviceMemoryPool::deallocate(void* ptr, std::size_t size, cudaStream_
     auto& rt = CudaRuntime::instance();
     PendingFreeEntry entry;
     entry.ptr = ptr;
-    bool fallback_sync_needed = false;
-    bool fallback_sync_ok = true;
 
     for (cudaStream_t s : involved) {
         cudaEvent_t ev = acquire_event_locked();
         if (ev != nullptr) {
             if (rt.event_record(ev, s) == kCudaSuccess) {
                 entry.events.push_back(ev);
-                continue;
-            }
-            rt.get_last_error();
-            recycle_event_locked(ev);
-            cuda_errors_ += 1;
-        }
-        // Event creation or recording failed: fall back to explicit synchronization
-        fallback_sync_needed = true;
-        const cudaError_t s_rc = (s != nullptr) ? rt.stream_synchronize(s) : rt.device_synchronize();
-        if (s_rc == kCudaSuccess) {
-            cross_stream_syncs_ += 1;
-        } else {
-            rt.get_last_error();
-            cuda_errors_ += 1;
-            if (rt.device_synchronize() == kCudaSuccess) {
-                cross_stream_syncs_ += 1;
             } else {
                 rt.get_last_error();
+                recycle_event_locked(ev);
                 cuda_errors_ += 1;
-                fallback_sync_ok = false;
             }
         }
     }
 
-    if (!entry.events.empty() || (fallback_sync_needed && !fallback_sync_ok)) {
-        if (fallback_sync_needed && !fallback_sync_ok) {
-            // Retain block in non-reusable pending state until device_synchronize succeeds
-            entry.events.push_back(nullptr);
-        }
+    if (entry.events.empty()) {
+        block_manager_.complete_deferred_free(ptr, /*make_stream_neutral=*/true);
+    } else {
         pending_frees_.push_back(std::move(entry));
         deferred_free_events_ += 1;
-    } else {
-        block_manager_.complete_deferred_free(ptr, /*make_stream_neutral=*/true);
     }
     return FreeStatus::kOk;
 }
@@ -666,10 +458,6 @@ void DeviceMemoryPool::record_stream(void* ptr, cudaStream_t stream) {
 void DeviceMemoryPool::process_pending_events() {
     std::lock_guard<std::mutex> lock(mutex_);
     DeviceGuard guard(device_id_);
-    if (!guard.valid()) {
-        cuda_errors_ += 1;
-        return;
-    }
     process_events_locked();
 }
 
@@ -680,10 +468,6 @@ void DeviceMemoryPool::empty_cache() {
         return;
     }
     DeviceGuard guard(device_id_);
-    if (!guard.valid()) {
-        cuda_errors_ += 1;
-        return;
-    }
 
     drain_all_pending_events_locked();
     if (rt.device_synchronize() == kCudaSuccess) {
@@ -743,162 +527,6 @@ void DeviceMemoryPool::reset_counters() {
 bool DeviceMemoryPool::validate_invariants(std::string* error_out) {
     std::lock_guard<std::mutex> lock(mutex_);
     return block_manager_.validate_invariants(error_out);
-}
-
-void DeviceMemoryPool::set_adaptive_config(const AdaptiveConfig& cfg, bool enable_telemetry_logs) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    config_.adaptive_config = cfg;
-    config_.enable_telemetry_logs = enable_telemetry_logs;
-    PolicyState pol = controller_.policy();
-    pol.retention_threshold = cfg.retention_threshold;
-    controller_.configure(cfg, pol);
-}
-
-WorkloadSnapshot DeviceMemoryPool::workload_snapshot() {
-    std::lock_guard<std::mutex> lock(mutex_);
-    return controller_.snapshot();
-}
-
-PolicyState DeviceMemoryPool::current_policy() {
-    std::lock_guard<std::mutex> lock(mutex_);
-    return controller_.policy();
-}
-
-std::string DeviceMemoryPool::export_telemetry_json() {
-    std::lock_guard<std::mutex> lock(mutex_);
-    std::vector<SegmentSnapshot> segs;
-    std::vector<BlockSnapshot> blks;
-    block_manager_.snapshot_blocks(segs, blks);
-    const auto timeline = block_manager_.timeline_events();
-    const auto decisions = block_manager_.decision_logs();
-    const auto ws = controller_.snapshot();
-    const auto pol = controller_.policy();
-    const auto phist = controller_.policy_history();
-    const auto rhist = controller_.reclamation_history();
-
-    std::ostringstream os;
-    os << std::fixed << std::setprecision(4);
-    os << "{";
-    os << "\"device_id\":" << device_id_ << ",";
-    os << "\"adaptive_config\":{"
-       << "\"enable_adaptive\":" << (config_.adaptive_config.enable_adaptive ? "true" : "false") << ","
-       << "\"enable_predictive_reclamation\":" << (config_.adaptive_config.enable_predictive_reclamation ? "true" : "false") << ","
-       << "\"enable_lifetime_awareness\":" << (config_.adaptive_config.enable_lifetime_awareness ? "true" : "false") << ","
-       << "\"enable_telemetry_logs\":" << (config_.enable_telemetry_logs ? "true" : "false") << ","
-       << "\"pressure_threshold\":" << config_.adaptive_config.pressure_threshold << ","
-       << "\"retention_threshold\":" << config_.adaptive_config.retention_threshold
-       << "},";
-    os << "\"policy\":{"
-       << "\"min_split_bytes\":" << pol.min_split_bytes << ","
-       << "\"small_slab_bytes\":" << pol.small_slab_bytes << ","
-       << "\"large_slab_bytes\":" << pol.large_slab_bytes << ","
-       << "\"retention_threshold\":" << pol.retention_threshold << ","
-       << "\"search_strategy\":\"" << (pol.search_strategy == SearchStrategy::kFirstFit ? "FirstFit" : "BestFit") << "\""
-       << "},";
-    os << "\"workload\":{"
-       << "\"classification\":\"" << workload_class_name(ws.classification) << "\","
-       << "\"classification_reason\":\"" << json_escape(ws.classification_reason) << "\","
-       << "\"total_ops_observed\":" << ws.total_ops_observed << ","
-       << "\"alloc_freq_ops_per_sec\":" << ws.alloc_freq_ops_per_sec << ","
-       << "\"avg_alloc_bytes\":" << ws.avg_alloc_bytes << ","
-       << "\"size_stddev_ratio\":" << ws.size_stddev_ratio << ","
-       << "\"avg_lifetime_us\":" << ws.avg_lifetime_us << ","
-       << "\"cache_hit_rate\":" << ws.cache_hit_rate << ","
-       << "\"external_fragmentation\":" << ws.external_fragmentation << ","
-       << "\"internal_fragmentation\":" << ws.internal_fragmentation << ","
-       << "\"active_streams\":" << ws.active_streams << ","
-       << "\"predicted_pressure\":" << ws.predicted_pressure << ","
-       << "\"actual_pressure\":" << ws.actual_pressure << ","
-       << "\"prediction_accuracy\":" << ws.prediction_accuracy << ","
-       << "\"small_allocs\":" << ws.small_allocs << ","
-       << "\"medium_allocs\":" << ws.medium_allocs << ","
-       << "\"large_allocs\":" << ws.large_allocs << ","
-       << "\"reclamation_count\":" << ws.reclamation_count << ","
-       << "\"reclaimed_bytes_total\":" << ws.reclaimed_bytes_total << ","
-       << "\"last_reclamation_latency_us\":" << ws.last_reclamation_latency_us
-       << "},";
-
-    os << "\"segments\":[";
-    for (std::size_t i = 0; i < segs.size(); ++i) {
-        if (i > 0) os << ",";
-        os << "{\"segment_id\":" << segs[i].segment_id
-           << ",\"base_address\":" << segs[i].base_address
-           << ",\"size\":" << segs[i].size
-           << ",\"device_id\":" << segs[i].device_id << "}";
-    }
-    os << "],";
-
-    os << "\"blocks\":[";
-    for (std::size_t i = 0; i < blks.size(); ++i) {
-        if (i > 0) os << ",";
-        os << "{\"address\":" << blks[i].address
-           << ",\"size\":" << blks[i].size
-           << ",\"requested_size\":" << blks[i].requested_size
-           << ",\"segment_id\":" << blks[i].segment_id
-           << ",\"device_id\":" << blks[i].device_id
-           << ",\"stream_id\":" << blks[i].stream_id
-           << ",\"state\":\"" << blks[i].state << "\""
-           << ",\"alloc_timestamp_ns\":" << blks[i].alloc_timestamp_ns
-           << ",\"lifetime_class\":" << static_cast<int>(blks[i].lifetime_class)
-           << ",\"split_generations\":" << blks[i].split_generations
-           << ",\"coalesce_generations\":" << blks[i].coalesce_generations << "}";
-    }
-    os << "],";
-
-    os << "\"timeline\":[";
-    for (std::size_t i = 0; i < timeline.size(); ++i) {
-        if (i > 0) os << ",";
-        os << "{\"timestamp_ns\":" << timeline[i].timestamp_ns
-           << ",\"event_type\":\"" << timeline[i].event_type << "\""
-           << ",\"address\":" << timeline[i].address
-           << ",\"size\":" << timeline[i].size
-           << ",\"segment_id\":" << timeline[i].segment_id
-           << ",\"stream_id\":" << timeline[i].stream_id << "}";
-    }
-    os << "],";
-
-    os << "\"decisions\":[";
-    for (std::size_t i = 0; i < decisions.size(); ++i) {
-        if (i > 0) os << ",";
-        os << "{\"timestamp_ns\":" << decisions[i].timestamp_ns
-           << ",\"requested_size\":" << decisions[i].requested_size
-           << ",\"aligned_size\":" << decisions[i].aligned_size
-           << ",\"candidates_scanned\":" << decisions[i].candidates_scanned
-           << ",\"selected_address\":" << decisions[i].selected_address
-           << ",\"selected_size\":" << decisions[i].selected_size
-           << ",\"strategy\":\"" << decisions[i].strategy << "\""
-           << ",\"reason\":\"" << json_escape(decisions[i].reason) << "\""
-           << ",\"was_split\":" << (decisions[i].was_split ? "true" : "false")
-           << ",\"cuda_malloc_required\":" << (decisions[i].cuda_malloc_required ? "true" : "false") << "}";
-    }
-    os << "],";
-
-    os << "\"policy_history\":[";
-    for (std::size_t i = 0; i < phist.size(); ++i) {
-        if (i > 0) os << ",";
-        os << "{\"timestamp_ns\":" << phist[i].timestamp_ns
-           << ",\"parameter\":\"" << phist[i].parameter << "\""
-           << ",\"previous_value\":\"" << json_escape(phist[i].previous_value) << "\""
-           << ",\"new_value\":\"" << json_escape(phist[i].new_value) << "\""
-           << ",\"trigger_metric\":\"" << json_escape(phist[i].trigger_metric) << "\""
-           << ",\"reason\":\"" << json_escape(phist[i].reason) << "\""
-           << ",\"workload_class\":\"" << workload_class_name(phist[i].workload_class) << "\"}";
-    }
-    os << "],";
-
-    os << "\"reclamation_history\":[";
-    for (std::size_t i = 0; i < rhist.size(); ++i) {
-        if (i > 0) os << ",";
-        os << "{\"timestamp_ns\":" << rhist[i].timestamp_ns
-           << ",\"predicted_pressure\":" << rhist[i].predicted_pressure
-           << ",\"actual_pressure\":" << rhist[i].actual_pressure
-           << ",\"reclaimed_bytes\":" << rhist[i].reclaimed_bytes
-           << ",\"latency_us\":" << rhist[i].latency_us
-           << ",\"reason\":\"" << json_escape(rhist[i].reason) << "\"}";
-    }
-    os << "]";
-    os << "}";
-    return os.str();
 }
 
 } // namespace gpu_aware

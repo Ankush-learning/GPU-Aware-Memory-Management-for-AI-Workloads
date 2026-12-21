@@ -35,18 +35,12 @@ STREAM_COUNTS = [1, 2, 4]
 CHUNK_SIZES_FLOATS = [16384, 65536, 262144, 1048576]  # 64 KiB, 256 KiB, 1 MiB, 4 MiB
 
 
-def run_worker(
-    allocator_name: str,
-    ops_per_stream: int = 32,
-    trials: int = 3,
-    stream_counts: list[int] | None = None,
-) -> dict:
+def run_worker(allocator_name: str, ops_per_stream: int = 32, trials: int = 3) -> dict:
     activate_allocator(allocator_name)
     torch.cuda.init()
     rows = []
 
-    counts = stream_counts if stream_counts else STREAM_COUNTS
-    for num_streams in counts:
+    for num_streams in STREAM_COUNTS:
         wall_ms_trials = []
         ops_per_sec_trials = []
         mb_per_sec_trials = []
@@ -158,41 +152,21 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--allocator", type=str, default=None)
     parser.add_argument("--worker-out", type=str, default=None)
-    parser.add_argument("--allocators", type=str, default=None)
-    parser.add_argument("--streams", type=str, default=None, help="Comma-separated stream counts, e.g. 1,2,4")
-    parser.add_argument("--ops-per-stream", type=int, default=32)
-    parser.add_argument("--trials", type=int, default=3)
-    parser.add_argument("--out-dir", type=str, default=None)
     args = parser.parse_args()
 
-    stream_counts = [int(s.strip()) for s in args.streams.split(",") if s.strip()] if args.streams else None
-
     if args.allocator:
-        res = run_worker(
-            args.allocator,
-            ops_per_stream=args.ops_per_stream,
-            trials=args.trials,
-            stream_counts=stream_counts,
-        )
+        res = run_worker(args.allocator)
         write_json(Path(args.worker_out), res)
         return
 
-    allocs = [a.strip() for a in args.allocators.split(",") if a.strip()] if args.allocators else ALLOCATORS
-    extra_args = ["--ops-per-stream", str(args.ops_per_stream), "--trials", str(args.trials)]
-    if args.streams:
-        extra_args.extend(["--streams", args.streams])
-
-    raw_dir = Path(args.out_dir) / "raw" if args.out_dir else RAW_DIR
-    proc_dir = Path(args.out_dir) / "processed" if args.out_dir else PROCESSED_DIR
-
     print("=== Running Experiment 4: Concurrent Multi-Stream Workloads ===")
-    worker_results = run_allocator_subprocesses(Path(__file__), allocs, extra_args=extra_args)
+    worker_results = run_allocator_subprocesses(Path(__file__), ALLOCATORS)
     all_rows = []
-    for alloc in allocs:
+    for alloc in ALLOCATORS:
         all_rows.extend(worker_results[alloc]["rows"])
 
-    write_json(raw_dir / "exp4_concurrent_raw.json", worker_results)
-    write_csv(proc_dir / "exp4_concurrent_workloads.csv", all_rows)
+    write_json(RAW_DIR / "exp4_concurrent_raw.json", worker_results)
+    write_csv(PROCESSED_DIR / "exp4_concurrent_workloads.csv", all_rows)
 
     for r in all_rows:
         print(

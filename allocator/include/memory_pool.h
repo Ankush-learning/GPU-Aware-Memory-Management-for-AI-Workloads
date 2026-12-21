@@ -1,6 +1,5 @@
 #pragma once
 
-#include "adaptive_controller.h"
 #include "block_manager.h"
 #include "cuda_runtime_loader.h"
 
@@ -22,8 +21,6 @@ struct MemoryPoolConfig {
     std::size_t large_alloc_granularity = 2 * 1024 * 1024;  // 2 MiB
     double memory_fraction = 1.0;                           // (0.0, 1.0] of dynamic VRAM
     bool enable_stream_safety = true;
-    AdaptiveConfig adaptive_config{};
-    bool enable_telemetry_logs = false;
 };
 
 struct DevicePoolStats {
@@ -67,11 +64,6 @@ public:
     int device_id() const noexcept { return device_id_; }
     const MemoryPoolConfig& config() const noexcept { return config_; }
 
-    void set_adaptive_config(const AdaptiveConfig& cfg, bool enable_telemetry_logs);
-    std::string export_telemetry_json();
-    WorkloadSnapshot workload_snapshot();
-    PolicyState current_policy();
-
 private:
     struct PendingFreeEntry {
         void* ptr = nullptr;
@@ -91,7 +83,6 @@ private:
     int device_id_ = 0;
     MemoryPoolConfig config_;
     BlockManager block_manager_;
-    AdaptivePolicyController controller_;
     std::mutex mutex_;
 
     std::unordered_map<uint64_t, void*> segment_ptrs_;

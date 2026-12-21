@@ -39,24 +39,12 @@ WORKLOADS = [
 ]
 
 
-def run_worker(
-    allocator_name: str,
-    steps: int = 100,
-    trials: int = 3,
-    selected_workloads: list[str] | None = None,
-) -> dict:
+def run_worker(allocator_name: str, steps: int = 100, trials: int = 3) -> dict:
     activate_allocator(allocator_name)
     torch.cuda.init()
     rows = []
 
-    workloads = WORKLOADS
-    if selected_workloads:
-        wanted = {w.strip() for w in selected_workloads if w.strip()}
-        workloads = [item for item in WORKLOADS if item[0] in wanted]
-        if not workloads:
-            raise ValueError(f"No valid workloads matched: {selected_workloads}")
-
-    for label, pattern in workloads:
+    for label, pattern in WORKLOADS:
         alloc_latencies = []
         hit_rates = []
         cuda_mallocs = []
@@ -137,41 +125,21 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--allocator", type=str, default=None)
     parser.add_argument("--worker-out", type=str, default=None)
-    parser.add_argument("--allocators", type=str, default=None)
-    parser.add_argument("--workloads", type=str, default=None)
-    parser.add_argument("--steps", type=int, default=100)
-    parser.add_argument("--trials", type=int, default=3)
-    parser.add_argument("--out-dir", type=str, default=None)
     args = parser.parse_args()
 
-    selected_workloads = [w.strip() for w in args.workloads.split(",")] if args.workloads else None
-
     if args.allocator:
-        res = run_worker(
-            args.allocator,
-            steps=args.steps,
-            trials=args.trials,
-            selected_workloads=selected_workloads,
-        )
+        res = run_worker(args.allocator)
         write_json(Path(args.worker_out), res)
         return
 
-    allocs = [a.strip() for a in args.allocators.split(",") if a.strip()] if args.allocators else ALLOCATORS
-    extra_args = ["--steps", str(args.steps), "--trials", str(args.trials)]
-    if args.workloads:
-        extra_args.extend(["--workloads", args.workloads])
-
-    raw_dir = Path(args.out_dir) / "raw" if args.out_dir else RAW_DIR
-    proc_dir = Path(args.out_dir) / "processed" if args.out_dir else PROCESSED_DIR
-
     print("=== Running Experiment 3: Memory Reuse Benchmark ===")
-    worker_results = run_allocator_subprocesses(Path(__file__), allocs, extra_args=extra_args)
+    worker_results = run_allocator_subprocesses(Path(__file__), ALLOCATORS)
     all_rows = []
-    for alloc in allocs:
+    for alloc in ALLOCATORS:
         all_rows.extend(worker_results[alloc]["rows"])
 
-    write_json(raw_dir / "exp3_reuse_raw.json", worker_results)
-    write_csv(proc_dir / "exp3_memory_reuse.csv", all_rows)
+    write_json(RAW_DIR / "exp3_reuse_raw.json", worker_results)
+    write_csv(PROCESSED_DIR / "exp3_memory_reuse.csv", all_rows)
 
     for r in all_rows:
         print(

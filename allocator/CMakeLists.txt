@@ -26,7 +26,6 @@ add_library(gpu_aware_core STATIC
     src/size_buckets.cpp
     src/fragmentation.cpp
     src/block_manager.cpp
-    src/adaptive_controller.cpp
 )
 target_include_directories(gpu_aware_core
     PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include"
@@ -55,7 +54,6 @@ add_library(gpu_aware_allocator SHARED
     src/size_buckets.cpp
     src/fragmentation.cpp
     src/block_manager.cpp
-    src/adaptive_controller.cpp
     src/memory_pool.cpp
     src/allocator.cpp
 )
@@ -113,17 +111,6 @@ if(MINGW)
 endif()
 add_test(NAME block_manager_unit_tests COMMAND test_block_manager)
 
-add_executable(test_adaptive_engine
-    "${CMAKE_CURRENT_SOURCE_DIR}/../tests/test_adaptive_engine.cpp"
-)
-target_link_libraries(test_adaptive_engine
-    PRIVATE gpu_aware_core
-)
-if(MINGW)
-    target_link_options(test_adaptive_engine PRIVATE -static -static-libgcc -static-libstdc++)
-endif()
-add_test(NAME adaptive_engine_unit_tests COMMAND test_adaptive_engine)
-
 # Milestone 3: Real-GPU Integration Tests (DeviceMemoryPool & GpuAwareAllocator C-ABI)
 add_executable(test_memory_pool
     "${CMAKE_CURRENT_SOURCE_DIR}/../tests/test_memory_pool.cpp"
@@ -153,20 +140,6 @@ else()
     target_link_libraries(test_allocator PRIVATE Threads::Threads)
 endif()
 
-add_executable(test_safety_regression
-    "${CMAKE_CURRENT_SOURCE_DIR}/../tests/test_safety_regression.cpp"
-)
-target_link_libraries(test_safety_regression
-    PRIVATE gpu_aware_runtime
-)
-if(MINGW)
-    target_link_options(test_safety_regression PRIVATE -static -static-libgcc -static-libstdc++)
-elseif(UNIX AND NOT APPLE)
-    target_link_libraries(test_safety_regression PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
-else()
-    target_link_libraries(test_safety_regression PRIVATE Threads::Threads)
-endif()
-
 # Auto-detect PyTorch's bundled cudart library so CTest works out-of-the-box
 find_program(GPU_AWARE_PY_BIN NAMES python python3)
 set(GPU_AWARE_DETECTED_CUDART "")
@@ -181,9 +154,8 @@ message(STATUS "Detected PyTorch cudart for CTest: ${GPU_AWARE_DETECTED_CUDART}"
 
 add_test(NAME memory_pool_gpu_tests COMMAND test_memory_pool)
 add_test(NAME allocator_gpu_tests COMMAND test_allocator)
-add_test(NAME safety_regression_tests COMMAND test_safety_regression)
 if(GPU_AWARE_DETECTED_CUDART)
-    set_tests_properties(memory_pool_gpu_tests allocator_gpu_tests safety_regression_tests PROPERTIES
+    set_tests_properties(memory_pool_gpu_tests allocator_gpu_tests PROPERTIES
         ENVIRONMENT "GPU_AWARE_CUDART_PATH=${GPU_AWARE_DETECTED_CUDART}"
     )
 endif()
