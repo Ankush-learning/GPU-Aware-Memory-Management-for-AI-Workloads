@@ -24,7 +24,20 @@ using cudaEvent_t = void*;
 
 constexpr cudaError_t kCudaSuccess = 0;
 constexpr cudaError_t kCudaErrorMemoryAllocation = 2;
+constexpr cudaError_t kCudaErrorInvalidValue = 1;
+constexpr cudaError_t kCudaErrorUnknown = 999;
 constexpr cudaError_t kCudaErrorNotReady = 600;
+
+struct CudaFaultHooks {
+    cudaError_t (*get_device)(int*) = nullptr;
+    cudaError_t (*set_device)(int) = nullptr;
+    cudaError_t (*event_create_disable_timing)(cudaEvent_t*) = nullptr;
+    cudaError_t (*event_record)(cudaEvent_t, cudaStream_t) = nullptr;
+    cudaError_t (*event_query)(cudaEvent_t) = nullptr;
+    cudaError_t (*event_synchronize)(cudaEvent_t) = nullptr;
+    cudaError_t (*stream_synchronize)(cudaStream_t) = nullptr;
+    cudaError_t (*device_synchronize)() = nullptr;
+};
 
 constexpr unsigned int kCudaEventDefault = 0x00;
 constexpr unsigned int kCudaEventDisableTiming = 0x02;
@@ -84,6 +97,10 @@ public:
     cudaError_t memcpy_async(void* dst, const void* src, std::size_t count, int kind, cudaStream_t stream) const;
     cudaError_t get_last_error() const;
 
+    // Deterministic fault-injection hooks for C++ safety regression tests
+    void set_fault_hooks(const CudaFaultHooks& hooks) noexcept { fault_hooks_ = hooks; }
+    void clear_fault_hooks() noexcept { fault_hooks_ = CudaFaultHooks{}; }
+
 private:
     CudaRuntime() = default;
     ~CudaRuntime();
@@ -97,6 +114,7 @@ private:
     bool owns_handle_ = false;
     std::string lib_path_;
     std::string last_error_;
+    CudaFaultHooks fault_hooks_{};
 
     // Resolved CUDA Runtime function pointers
     using FnCudaMalloc = cudaError_t (*)(void**, std::size_t);

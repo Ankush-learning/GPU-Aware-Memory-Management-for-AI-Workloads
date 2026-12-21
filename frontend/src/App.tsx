@@ -3,10 +3,11 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { fetchEnvironment } from './services/api';
 import { GpuOverviewPage } from './pages/GpuOverviewPage';
-import { ExperimentLabPage } from './pages/ExperimentLabPage';
-import { MemoryVisualizerPage } from './pages/MemoryVisualizerPage';
+import { MemoryExplorerPage } from './pages/MemoryExplorerPage';
+import { WorkloadIntelligencePage } from './pages/WorkloadIntelligencePage';
+import { AdaptivePolicyLabPage } from './pages/AdaptivePolicyLabPage';
 import { AllocatorComparisonPage } from './pages/AllocatorComparisonPage';
-import { TrainingBenchmarksPage } from './pages/TrainingBenchmarksPage';
+import { ExperimentLabPage } from './pages/ExperimentLabPage';
 import { HistoryReportsPage } from './pages/HistoryReportsPage';
 
 export function App() {
@@ -29,10 +30,11 @@ export function App() {
       <Layout readinessLabel={readinessLabel} gpuModel={gpuModel}>
         <Routes>
           <Route path="/" element={<GpuOverviewPage />} />
-          <Route path="/experiments" element={<ExperimentLabPage />} />
-          <Route path="/visualizer" element={<MemoryVisualizerPage />} />
+          <Route path="/explorer" element={<MemoryExplorerPage />} />
+          <Route path="/workload" element={<WorkloadIntelligencePage />} />
+          <Route path="/policy" element={<AdaptivePolicyLabPage />} />
           <Route path="/comparison" element={<AllocatorComparisonPage />} />
-          <Route path="/training" element={<TrainingBenchmarksPage />} />
+          <Route path="/experiments" element={<ExperimentLabPage />} />
           <Route path="/history" element={<HistoryReportsPage />} />
         </Routes>
       </Layout>

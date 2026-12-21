@@ -233,11 +233,13 @@ cudaError_t CudaRuntime::mem_get_info(std::size_t* free_bytes, std::size_t* tota
 }
 
 cudaError_t CudaRuntime::get_device(int* device) const {
+    if (fault_hooks_.get_device) return fault_hooks_.get_device(device);
     if (!is_available() || !fn_get_device_) return -1;
     return fn_get_device_(device);
 }
 
 cudaError_t CudaRuntime::set_device(int device) const {
+    if (fault_hooks_.set_device) return fault_hooks_.set_device(device);
     if (!is_available() || !fn_set_device_) return -1;
     return fn_set_device_(device);
 }
@@ -258,6 +260,7 @@ const char* CudaRuntime::error_string(cudaError_t err) const {
 }
 
 cudaError_t CudaRuntime::event_create_disable_timing(cudaEvent_t* event) const {
+    if (fault_hooks_.event_create_disable_timing) return fault_hooks_.event_create_disable_timing(event);
     if (!is_available() || !fn_event_create_with_flags_) return -1;
     return fn_event_create_with_flags_(event, kCudaEventDisableTiming);
 }
@@ -268,21 +271,25 @@ cudaError_t CudaRuntime::event_destroy(cudaEvent_t event) const {
 }
 
 cudaError_t CudaRuntime::event_record(cudaEvent_t event, cudaStream_t stream) const {
+    if (fault_hooks_.event_record) return fault_hooks_.event_record(event, stream);
     if (!is_available() || !fn_event_record_) return -1;
     return fn_event_record_(event, stream);
 }
 
 cudaError_t CudaRuntime::event_query(cudaEvent_t event) const {
+    if (fault_hooks_.event_query) return fault_hooks_.event_query(event);
     if (!is_available() || !fn_event_query_) return -1;
     return fn_event_query_(event);
 }
 
 cudaError_t CudaRuntime::event_synchronize(cudaEvent_t event) const {
+    if (fault_hooks_.event_synchronize) return fault_hooks_.event_synchronize(event);
     if (!is_available() || !fn_event_synchronize_) return -1;
     return fn_event_synchronize_(event);
 }
 
 cudaError_t CudaRuntime::stream_synchronize(cudaStream_t stream) const {
+    if (fault_hooks_.stream_synchronize) return fault_hooks_.stream_synchronize(stream);
     if (!is_available() || !fn_stream_synchronize_) return -1;
     return fn_stream_synchronize_(stream);
 }
@@ -303,6 +310,7 @@ cudaError_t CudaRuntime::stream_destroy(cudaStream_t stream) const {
 }
 
 cudaError_t CudaRuntime::device_synchronize() const {
+    if (fault_hooks_.device_synchronize) return fault_hooks_.device_synchronize();
     if (!is_available() || !fn_device_synchronize_) return -1;
     return fn_device_synchronize_();
 }

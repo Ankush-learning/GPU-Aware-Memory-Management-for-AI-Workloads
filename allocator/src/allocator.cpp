@@ -23,13 +23,25 @@ void set_last_error(const std::string& msg) {
 class NaiveDeviceGuard {
 public:
     explicit NaiveDeviceGuard(int device) {
+        if (device < 0) return;
         auto& rt = CudaRuntime::instance();
-        if (!rt.is_available()) return;
+        if (!rt.is_available()) {
+            valid_ = false;
+            return;
+        }
         int cur = -1;
-        if (rt.get_device(&cur) == kCudaSuccess && cur != device) {
+        if (rt.get_device(&cur) != kCudaSuccess) {
+            rt.get_last_error();
+            valid_ = false;
+            return;
+        }
+        if (cur != device) {
             if (rt.set_device(device) == kCudaSuccess) {
                 prev_ = cur;
                 switched_ = true;
+            } else {
+                rt.get_last_error();
+                valid_ = false;
             }
         }
     }
@@ -41,9 +53,11 @@ public:
             }
         }
     }
+    bool valid() const noexcept { return valid_; }
 private:
     int prev_ = 0;
     bool switched_ = false;
+    bool valid_ = true;
 };
 
 } // namespace
@@ -90,22 +104,21 @@ bool GpuAwareAllocator::configure(const MemoryPoolConfig& config) {
     return true;
 }
 
-DeviceMemoryPool* GpuAwareAllocator::get_or_create_pool(int device) {
+std::shared_ptr<DeviceMemoryPool> GpuAwareAllocator::get_or_create_pool(int device) {
     std::lock_guard<std::mutex> lock(mutex_);
     auto it = pools_.find(device);
     if (it != pools_.end()) {
-        return it->second.get();
+        return it->second;
     }
-    auto pool = std::make_unique<DeviceMemoryPool>(device, config_);
-    DeviceMemoryPool* raw = pool.get();
-    pools_.emplace(device, std::move(pool));
-    return raw;
+    auto pool = std::make_shared<DeviceMemoryPool>(device, config_);
+    pools_.emplace(device, pool);
+    return pool;
 }
 
-DeviceMemoryPool* GpuAwareAllocator::find_pool(int device) {
+std::shared_ptr<DeviceMemoryPool> GpuAwareAllocator::find_pool(int device) {
     std::lock_guard<std::mutex> lock(mutex_);
     auto it = pools_.find(device);
-    return (it != pools_.end()) ? it->second.get() : nullptr;
+    return (it != pools_.end()) ? it->second : nullptr;
 }
 
 void* GpuAwareAllocator::allocate(std::size_t size, int device, cudaStream_t stream) {
@@ -123,16 +136,16 @@ void* GpuAwareAllocator::allocate(std::size_t size, int device, cudaStream_t str
             device = 0;
         }
     }
-    DeviceMemoryPool* pool = get_or_create_pool(device);
-    return pool->allocate(size, stream);
+    auto pool = get_or_create_pool(device);
+    return pool ? pool->allocate(size, stream) : nullptr;
 }
 
 FreeStatus GpuAwareAllocator::deallocate(void* ptr, std::size_t size, int device, cudaStream_t stream) {
     if (ptr == nullptr) {
         return FreeStatus::kNullPointer;
     }
-    DeviceMemoryPool* pool = find_pool(device);
-    if (pool == nullptr) {
+    auto pool = find_pool(device);
+    if (!pool) {
         set_last_error("No memory pool initialized for specified CUDA device");
         return FreeStatus::kInvalidPointer;
     }
@@ -140,28 +153,28 @@ FreeStatus GpuAwareAllocator::deallocate(void* ptr, std::size_t size, int device
 }
 
 void GpuAwareAllocator::record_stream(void* ptr, int device, cudaStream_t stream) {
-    DeviceMemoryPool* pool = find_pool(device);
-    if (pool != nullptr) {
+    auto pool = find_pool(device);
+    if (pool) {
         pool->record_stream(ptr, stream);
     }
 }
 
 void GpuAwareAllocator::empty_cache(int device) {
     if (device < 0) {
-        std::vector<DeviceMemoryPool*> all;
+        std::vector<std::shared_ptr<DeviceMemoryPool>> all;
         {
             std::lock_guard<std::mutex> lock(mutex_);
             for (const auto& kv : pools_) {
-                all.push_back(kv.second.get());
+                all.push_back(kv.second);
             }
         }
-        for (DeviceMemoryPool* p : all) {
+        for (const auto& p : all) {
             p->empty_cache();
         }
         return;
     }
-    DeviceMemoryPool* pool = find_pool(device);
-    if (pool != nullptr) {
+    auto pool = find_pool(device);
+    if (pool) {
         pool->empty_cache();
     }
 }
@@ -170,17 +183,19 @@ bool GpuAwareAllocator::get_stats(int device, DevicePoolStats* out_stats, bool q
     if (out_stats == nullptr) {
         return false;
     }
-    DeviceMemoryPool* pool = find_pool(device);
-    if (pool == nullptr) {
+    auto pool = find_pool(device);
+    if (!pool) {
         *out_stats = DevicePoolStats{};
         out_stats->device_id = device;
         if (query_physical_vram && CudaRuntime::instance().is_available()) {
             NaiveDeviceGuard guard(device);
-            std::size_t free_b = 0;
-            std::size_t total_b = 0;
-            if (CudaRuntime::instance().mem_get_info(&free_b, &total_b) == kCudaSuccess) {
-                out_stats->physical_vram_free_bytes = free_b;
-                out_stats->physical_vram_total_bytes = total_b;
+            if (guard.valid()) {
+                std::size_t free_b = 0;
+                std::size_t total_b = 0;
+                if (CudaRuntime::instance().mem_get_info(&free_b, &total_b) == kCudaSuccess) {
+                    out_stats->physical_vram_free_bytes = free_b;
+                    out_stats->physical_vram_total_bytes = total_b;
+                }
             }
         }
         return true;
@@ -190,15 +205,15 @@ bool GpuAwareAllocator::get_stats(int device, DevicePoolStats* out_stats, bool q
 }
 
 void GpuAwareAllocator::reset_stats(int device) {
-    DeviceMemoryPool* pool = find_pool(device);
-    if (pool != nullptr) {
+    auto pool = find_pool(device);
+    if (pool) {
         pool->reset_counters();
     }
 }
 
 bool GpuAwareAllocator::validate_invariants(int device, std::string* error_out) {
-    DeviceMemoryPool* pool = find_pool(device);
-    if (pool == nullptr) {
+    auto pool = find_pool(device);
+    if (!pool) {
         return true;
     }
     return pool->validate_invariants(error_out);
@@ -207,6 +222,44 @@ bool GpuAwareAllocator::validate_invariants(int device, std::string* error_out) 
 void GpuAwareAllocator::shutdown() {
     std::lock_guard<std::mutex> lock(mutex_);
     pools_.clear();
+}
+
+void GpuAwareAllocator::configure_adaptive(
+    int device,
+    const AdaptiveConfig& adaptive_cfg,
+    bool enable_telemetry_logs
+) {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        config_.adaptive_config = adaptive_cfg;
+        config_.enable_telemetry_logs = enable_telemetry_logs;
+    }
+    if (device < 0) {
+        std::vector<std::shared_ptr<DeviceMemoryPool>> all;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            for (const auto& kv : pools_) {
+                all.push_back(kv.second);
+            }
+        }
+        for (const auto& p : all) {
+            p->set_adaptive_config(adaptive_cfg, enable_telemetry_logs);
+        }
+        return;
+    }
+    auto pool = find_pool(device);
+    if (pool) {
+        pool->set_adaptive_config(adaptive_cfg, enable_telemetry_logs);
+    }
+}
+
+std::string GpuAwareAllocator::get_telemetry_json(int device) {
+    auto pool = find_pool(device);
+    if (!pool) {
+        return "{\"device_id\":" + std::to_string(device) +
+               ",\"segments\":[],\"blocks\":[],\"timeline\":[],\"decisions\":[],\"policy_history\":[],\"reclamation_history\":[]}";
+    }
+    return pool->export_telemetry_json();
 }
 
 } // namespace gpu_aware
@@ -234,6 +287,10 @@ GPU_AWARE_API void* gpu_aware_naive_alloc(std::size_t size, int device, void* st
         return nullptr;
     }
     NaiveDeviceGuard guard(device);
+    if (!guard.valid()) {
+        g_naive_oom_errors.fetch_add(1, std::memory_order_relaxed);
+        return nullptr;
+    }
     void* ptr = nullptr;
     if (rt.malloc(&ptr, size) != kCudaSuccess || ptr == nullptr) {
         rt.get_last_error();
@@ -261,6 +318,9 @@ GPU_AWARE_API void gpu_aware_naive_free(void* ptr, std::size_t size, int device,
         return;
     }
     NaiveDeviceGuard guard(device);
+    if (!guard.valid()) {
+        return;
+    }
     if (rt.free(ptr) != kCudaSuccess) {
         rt.get_last_error();
         return;
@@ -413,6 +473,40 @@ GPU_AWARE_API void gpu_aware_shutdown() {
 
 GPU_AWARE_API const char* gpu_aware_last_error() {
     return g_last_error.c_str();
+}
+
+GPU_AWARE_API int gpu_aware_configure_adaptive(
+    int device,
+    int enable_adaptive,
+    int enable_predictive_reclamation,
+    int enable_lifetime_awareness,
+    int enable_telemetry_logs,
+    double pressure_threshold,
+    double retention_threshold
+) {
+    AdaptiveConfig ac;
+    ac.enable_adaptive = (enable_adaptive != 0);
+    ac.enable_predictive_reclamation = (enable_predictive_reclamation != 0);
+    ac.enable_lifetime_awareness = (enable_lifetime_awareness != 0);
+    if (pressure_threshold > 0.0 && pressure_threshold <= 1.0) {
+        ac.pressure_threshold = pressure_threshold;
+    }
+    if (retention_threshold > 0.0 && retention_threshold <= 1.0) {
+        ac.retention_threshold = retention_threshold;
+    }
+    GpuAwareAllocator::instance().configure_adaptive(device, ac, enable_telemetry_logs != 0);
+    return 0;
+}
+
+GPU_AWARE_API int gpu_aware_get_telemetry_json(int device, char* buf, int buf_len) {
+    std::string json = GpuAwareAllocator::instance().get_telemetry_json(device);
+    const int needed = static_cast<int>(json.size()) + 1;
+    if (buf != nullptr && buf_len > 0) {
+        const std::size_t copy_len = std::min<std::size_t>(json.size(), static_cast<std::size_t>(buf_len - 1));
+        std::memcpy(buf, json.data(), copy_len);
+        buf[copy_len] = '\0';
+    }
+    return needed;
 }
 
 } // extern "C"

@@ -2,6 +2,7 @@
 
 import ctypes
 import gc
+import json
 import os
 import sys
 from pathlib import Path
@@ -119,6 +120,24 @@ def _load_library(explicit_path: Optional[str] = None) -> tuple[ctypes.CDLL, Pat
 
     lib.gpu_aware_naive_reset_counts.argtypes = []
     lib.gpu_aware_naive_reset_counts.restype = None
+
+    lib.gpu_aware_configure_adaptive.argtypes = [
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.c_double,
+        ctypes.c_double,
+    ]
+    lib.gpu_aware_configure_adaptive.restype = ctypes.c_int
+
+    lib.gpu_aware_get_telemetry_json.argtypes = [
+        ctypes.c_int,
+        ctypes.c_char_p,
+        ctypes.c_int,
+    ]
+    lib.gpu_aware_get_telemetry_json.restype = ctypes.c_int
 
     _LIB_HANDLE = lib
     _LIB_PATH = lib_path
@@ -345,3 +364,37 @@ def get_naive_stats() -> NaiveAllocatorStats:
 def reset_naive_stats() -> None:
     lib, _ = _load_library()
     lib.gpu_aware_naive_reset_counts()
+
+
+def configure_adaptive(
+    device: int = -1,
+    enable_adaptive: bool = True,
+    enable_predictive_reclamation: bool = False,
+    enable_lifetime_awareness: bool = False,
+    enable_telemetry_logs: bool = False,
+    pressure_threshold: float = 0.75,
+    retention_threshold: float = 0.65,
+) -> None:
+    """Configure adaptive, predictive, lifetime-aware, and telemetry settings on gpu_aware."""
+    lib, _ = _load_library()
+    lib.gpu_aware_configure_adaptive(
+        int(device),
+        1 if enable_adaptive else 0,
+        1 if enable_predictive_reclamation else 0,
+        1 if enable_lifetime_awareness else 0,
+        1 if enable_telemetry_logs else 0,
+        float(pressure_threshold),
+        float(retention_threshold),
+    )
+
+
+def get_telemetry(device: int = 0) -> dict:
+    """Fetch real-time segment, block, timeline, decision, workload, and policy telemetry as a dict."""
+    lib, _ = _load_library()
+    needed = lib.gpu_aware_get_telemetry_json(int(device), None, 0)
+    if needed <= 1:
+        return {}
+    buf = ctypes.create_string_buffer(needed + 64)
+    lib.gpu_aware_get_telemetry_json(int(device), buf, len(buf))
+    raw = buf.value.decode("utf-8", errors="replace")
+    return json.loads(raw) if raw else {}

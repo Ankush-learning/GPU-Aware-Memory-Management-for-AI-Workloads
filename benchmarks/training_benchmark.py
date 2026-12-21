@@ -98,12 +98,35 @@ def _step_fn(model_name: str, model: nn.Module, opt: torch.optim.Optimizer, crit
     return float(loss.detach().cpu().item())
 
 
-def run_worker(allocator_name: str) -> dict:
+def run_worker(
+    allocator_name: str,
+    selected_models: list[str] | None = None,
+    batch_size_override: int | None = None,
+    timed_steps_override: int | None = None,
+    warmup_steps_override: int | None = None,
+    trials_override: int | None = None,
+) -> dict:
     activate_allocator(allocator_name)
     torch.cuda.init()
     rows = []
 
-    for cfg in WORKLOAD_CONFIGS:
+    configs = WORKLOAD_CONFIGS
+    if selected_models:
+        wanted = {m.strip() for m in selected_models if m.strip()}
+        configs = [c for c in WORKLOAD_CONFIGS if c["model_name"] in wanted]
+        if not configs:
+            raise ValueError(f"No valid models matched: {selected_models}")
+
+    for base_cfg in configs:
+        cfg = dict(base_cfg)
+        if batch_size_override is not None:
+            cfg["batch_size"] = batch_size_override
+        if timed_steps_override is not None:
+            cfg["timed_steps"] = timed_steps_override
+        if warmup_steps_override is not None:
+            cfg["warmup_steps"] = warmup_steps_override
+        if trials_override is not None:
+            cfg["trials"] = trials_override
         m_name = cfg["model_name"]
         bs = cfg["batch_size"]
         warmup = cfg["warmup_steps"]
@@ -213,21 +236,53 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--allocator", type=str, default=None)
     parser.add_argument("--worker-out", type=str, default=None)
+    parser.add_argument("--allocators", type=str, default=None)
+    parser.add_argument("--models", type=str, default=None, help="Comma-separated models: resnet18,transformer")
+    parser.add_argument("--batch-size", type=int, default=None)
+    parser.add_argument("--timed-steps", type=int, default=None)
+    parser.add_argument("--warmup-steps", type=int, default=None)
+    parser.add_argument("--trials", type=int, default=None)
+    parser.add_argument("--out-dir", type=str, default=None)
     args = parser.parse_args()
 
+    selected_models = [m.strip() for m in args.models.split(",")] if args.models else None
+
     if args.allocator:
-        res = run_worker(args.allocator)
+        res = run_worker(
+            args.allocator,
+            selected_models=selected_models,
+            batch_size_override=args.batch_size,
+            timed_steps_override=args.timed_steps,
+            warmup_steps_override=args.warmup_steps,
+            trials_override=args.trials,
+        )
         write_json(Path(args.worker_out), res)
         return
 
+    allocs = [a.strip() for a in args.allocators.split(",") if a.strip()] if args.allocators else ALLOCATORS
+    extra_args: list[str] = []
+    if args.models:
+        extra_args.extend(["--models", args.models])
+    if args.batch_size is not None:
+        extra_args.extend(["--batch-size", str(args.batch_size)])
+    if args.timed_steps is not None:
+        extra_args.extend(["--timed-steps", str(args.timed_steps)])
+    if args.warmup_steps is not None:
+        extra_args.extend(["--warmup-steps", str(args.warmup_steps)])
+    if args.trials is not None:
+        extra_args.extend(["--trials", str(args.trials)])
+
+    raw_dir = Path(args.out_dir) / "raw" if args.out_dir else RAW_DIR
+    proc_dir = Path(args.out_dir) / "processed" if args.out_dir else PROCESSED_DIR
+
     print("=== Running Experiment 5: Real AI Model Training Benchmark ===")
-    worker_results = run_allocator_subprocesses(Path(__file__), ALLOCATORS)
+    worker_results = run_allocator_subprocesses(Path(__file__), allocs, extra_args=extra_args)
     all_rows = []
-    for alloc in ALLOCATORS:
+    for alloc in allocs:
         all_rows.extend(worker_results[alloc]["rows"])
 
-    write_json(RAW_DIR / "exp5_training_raw.json", worker_results)
-    write_csv(PROCESSED_DIR / "exp5_training_benchmark.csv", all_rows)
+    write_json(raw_dir / "exp5_training_raw.json", worker_results)
+    write_csv(proc_dir / "exp5_training_benchmark.csv", all_rows)
 
     for r in all_rows:
         print(

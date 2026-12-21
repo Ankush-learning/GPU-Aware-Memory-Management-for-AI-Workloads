@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <memory>
 #include <set>
 #include <string>
@@ -46,8 +47,56 @@ struct MemoryBlock {
     bool in_free_list = false;
     bool pending_free = false;
     std::size_t bucket_index = 0;
+    uint64_t alloc_timestamp_ns = 0;
+    uint8_t lifetime_class = 0; // 0 = neutral, 1 = short-lived, 2 = long-lived
+    uint32_t split_generations = 0;
+    uint32_t coalesce_generations = 0;
     MemoryBlock* prev = nullptr;
     MemoryBlock* next = nullptr;
+};
+
+struct SegmentSnapshot {
+    uint64_t segment_id = 0;
+    std::uintptr_t base_address = 0;
+    std::size_t size = 0;
+    int device_id = 0;
+};
+
+struct BlockSnapshot {
+    std::uintptr_t address = 0;
+    std::size_t size = 0;
+    std::size_t requested_size = 0;
+    uint64_t segment_id = 0;
+    int device_id = 0;
+    std::uintptr_t stream_id = 0;
+    std::string state; // "allocated", "free", "pending_free"
+    uint64_t alloc_timestamp_ns = 0;
+    uint8_t lifetime_class = 0;
+    uint32_t split_generations = 0;
+    uint32_t coalesce_generations = 0;
+};
+
+struct MemoryTimelineEvent {
+    uint64_t timestamp_ns = 0;
+    std::string event_type; // "alloc", "free", "split", "coalesce", "reclaim", "segment_alloc"
+    std::uintptr_t address = 0;
+    std::size_t size = 0;
+    uint64_t segment_id = 0;
+    std::uintptr_t stream_id = 0;
+};
+
+struct AllocationDecisionRecord {
+    uint64_t timestamp_ns = 0;
+    std::size_t requested_size = 0;
+    std::size_t aligned_size = 0;
+    std::size_t candidates_scanned = 0;
+    std::uintptr_t selected_address = 0;
+    std::size_t selected_size = 0;
+    std::string strategy;
+    std::string reason;
+    bool was_split = false;
+    bool cuda_malloc_required = false;
+    double decision_latency_ns = 0.0;
 };
 
 struct BlockSizeAddrCompare {
@@ -119,7 +168,11 @@ public:
     AllocateResult allocate(
         std::size_t requested_bytes,
         void* stream = nullptr,
-        bool require_same_stream = false
+        bool require_same_stream = false,
+        bool use_first_fit = false,
+        bool enable_lifetime_awareness = false,
+        uint64_t timestamp_ns = 0,
+        bool record_telemetry = false
     );
 
     FreeStatus free_block(
@@ -127,7 +180,10 @@ public:
         int device_id = -1,
         bool defer_coalesce = false,
         void** out_stream = nullptr,
-        std::size_t* out_size = nullptr
+        std::size_t* out_size = nullptr,
+        uint64_t* out_alloc_ts_ns = nullptr,
+        uint64_t timestamp_ns = 0,
+        bool record_telemetry = false
     );
 
     FreeStatus complete_deferred_free(void* ptr, bool make_stream_neutral = false);
@@ -135,6 +191,23 @@ public:
     void mark_all_free_blocks_stream_neutral();
 
     bool lookup_block(void* ptr, MemoryBlock* out_copy) const;
+
+    void set_min_split_bytes(std::size_t bytes);
+    void record_timeline_event(
+        uint64_t ts_ns,
+        const std::string& type,
+        std::uintptr_t addr,
+        std::size_t size,
+        uint64_t seg_id,
+        void* stream
+    );
+    void record_decision(const AllocationDecisionRecord& rec);
+    void snapshot_blocks(
+        std::vector<SegmentSnapshot>& out_segments,
+        std::vector<BlockSnapshot>& out_blocks
+    ) const;
+    std::vector<MemoryTimelineEvent> timeline_events() const;
+    std::vector<AllocationDecisionRecord> decision_logs() const;
 
     FragmentationMetrics fragmentation_metrics() const;
     BlockManagerStats stats() const;
@@ -195,6 +268,12 @@ private:
     uint64_t invalid_free_errors_ = 0;
     uint64_t split_count_ = 0;
     uint64_t coalesce_count_ = 0;
+
+    std::vector<double> bucket_ema_lifetime_ns_;
+    std::deque<MemoryTimelineEvent> timeline_;
+    std::deque<AllocationDecisionRecord> decisions_;
+    static constexpr std::size_t kMaxTimelineEvents = 256;
+    static constexpr std::size_t kMaxDecisionRecords = 128;
 };
 
 } // namespace gpu_aware

@@ -95,6 +95,18 @@ GPU_AWARE_API int gpu_aware_validate_invariants(int device);
 GPU_AWARE_API void gpu_aware_shutdown();
 GPU_AWARE_API const char* gpu_aware_last_error();
 
+// Adaptive, predictive, lifetime-aware & block telemetry C-API
+GPU_AWARE_API int gpu_aware_configure_adaptive(
+    int device,
+    int enable_adaptive,
+    int enable_predictive_reclamation,
+    int enable_lifetime_awareness,
+    int enable_telemetry_logs,
+    double pressure_threshold,
+    double retention_threshold
+);
+GPU_AWARE_API int gpu_aware_get_telemetry_json(int device, char* buf, int buf_len);
+
 #ifdef __cplusplus
 }
 #endif
@@ -118,18 +130,25 @@ public:
     bool validate_invariants(int device, std::string* error_out = nullptr);
     void shutdown();
 
+    void configure_adaptive(
+        int device,
+        const AdaptiveConfig& adaptive_cfg,
+        bool enable_telemetry_logs
+    );
+    std::string get_telemetry_json(int device);
+
     const MemoryPoolConfig& config() const noexcept { return config_; }
 
 private:
     GpuAwareAllocator() = default;
     ~GpuAwareAllocator() = default;
 
-    DeviceMemoryPool* get_or_create_pool(int device);
-    DeviceMemoryPool* find_pool(int device);
+    std::shared_ptr<DeviceMemoryPool> get_or_create_pool(int device);
+    std::shared_ptr<DeviceMemoryPool> find_pool(int device);
 
     std::mutex mutex_;
     MemoryPoolConfig config_{};
-    std::unordered_map<int, std::unique_ptr<DeviceMemoryPool>> pools_;
+    std::unordered_map<int, std::shared_ptr<DeviceMemoryPool>> pools_;
 };
 
 } // namespace gpu_aware

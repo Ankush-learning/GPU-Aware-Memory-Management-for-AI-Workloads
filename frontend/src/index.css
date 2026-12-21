@@ -3,8 +3,8 @@
 @layer base {
   body {
     font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background-color: #ffffff;
-    color: #0f172a;
+    background-color: #020617;
+    color: #f1f5f9;
   }
 
   code, pre, .font-mono {

@@ -27,7 +27,8 @@ BlockManager::BlockManager(const BlockManagerConfig& config)
       max_split_size_(config.max_split_size),
       free_lists_(buckets_.bucket_count()),
       bucket_hits_(buckets_.bucket_count(), 0),
-      bucket_misses_(buckets_.bucket_count(), 0) {}
+      bucket_misses_(buckets_.bucket_count(), 0),
+      bucket_ema_lifetime_ns_(buckets_.bucket_count(), 0.0) {}
 
 void BlockManager::insert_free_block(MemoryBlock* block) {
     block->allocated = false;
@@ -79,6 +80,7 @@ void BlockManager::coalesce_and_insert(MemoryBlock* block) {
             // Note: right->address stays in previously_freed_ptrs_ so post-coalesce
             // double-free attempts on the absorbed pointer are still caught.
             destroy_block_node(right);
+            block->coalesce_generations += 1;
             coalesce_count_ += 1;
         }
     }
@@ -101,6 +103,7 @@ void BlockManager::coalesce_and_insert(MemoryBlock* block) {
             }
             destroy_block_node(block);
             block = left;
+            block->coalesce_generations += 1;
             coalesce_count_ += 1;
         }
     }
@@ -221,7 +224,11 @@ std::vector<uint64_t> BlockManager::find_reclaimable_segments() const {
 AllocateResult BlockManager::allocate(
     std::size_t requested_bytes,
     void* stream,
-    bool require_same_stream
+    bool require_same_stream,
+    bool use_first_fit,
+    bool enable_lifetime_awareness,
+    uint64_t timestamp_ns,
+    bool record_telemetry
 ) {
     AllocateResult res;
     if (requested_bytes == 0) {
@@ -236,37 +243,67 @@ AllocateResult BlockManager::allocate(
     total_alloc_requests_ += 1;
     const std::size_t target_bucket = buckets_.bucket_for_size(aligned);
 
+    // Determine expected lifetime class from bucket EMA (0 = neutral, 1 = short < 2ms, 2 = long >= 2ms)
+    uint8_t desired_lifetime = 0;
+    if (enable_lifetime_awareness && bucket_ema_lifetime_ns_[target_bucket] > 0.0) {
+        desired_lifetime = (bucket_ema_lifetime_ns_[target_bucket] < 2000000.0) ? 1 : 2;
+    }
+
     MemoryBlock* chosen = nullptr;
+    MemoryBlock* fallback_chosen = nullptr;
     MemoryBlock probe;
     probe.size = aligned;
     probe.address = 0;
+    std::size_t scanned = 0;
 
     for (std::size_t b = target_bucket; b < free_lists_.size(); ++b) {
         auto& fl = free_lists_[b];
         if (fl.empty()) {
             continue;
         }
-        auto it = (b == target_bucket) ? fl.lower_bound(&probe) : fl.begin();
+        auto it = (!use_first_fit && b == target_bucket) ? fl.lower_bound(&probe) : fl.begin();
         for (; it != fl.end(); ++it) {
             MemoryBlock* cand = *it;
+            scanned += 1;
             if (cand->size < aligned) {
                 continue;
             }
-            if (!require_same_stream ||
-                cand->stream == stream ||
-                cand->stream == stream_neutral_sentinel()) {
+            if (require_same_stream &&
+                cand->stream != stream &&
+                cand->stream != stream_neutral_sentinel()) {
+                continue;
+            }
+            if (!enable_lifetime_awareness || desired_lifetime == 0 ||
+                cand->lifetime_class == desired_lifetime || cand->lifetime_class == 0) {
                 chosen = cand;
                 break;
+            }
+            if (fallback_chosen == nullptr) {
+                fallback_chosen = cand;
             }
         }
         if (chosen != nullptr) {
             break;
         }
     }
+    if (chosen == nullptr) {
+        chosen = fallback_chosen;
+    }
 
     if (chosen == nullptr) {
         cache_misses_ += 1;
         bucket_misses_[target_bucket] += 1;
+        if (record_telemetry) {
+            AllocationDecisionRecord d;
+            d.timestamp_ns = timestamp_ns;
+            d.requested_size = requested_bytes;
+            d.aligned_size = aligned;
+            d.candidates_scanned = scanned;
+            d.strategy = use_first_fit ? "FirstFit" : "BestFit";
+            d.reason = "No compatible free block found; driver cudaMalloc required";
+            d.cuda_malloc_required = true;
+            record_decision(d);
+        }
         return res;
     }
 
@@ -284,6 +321,8 @@ AllocateResult BlockManager::allocate(
         rem->segment_id = chosen->segment_id;
         rem->device_id = chosen->device_id;
         rem->stream = chosen->stream;
+        rem->lifetime_class = chosen->lifetime_class;
+        rem->split_generations = chosen->split_generations + 1;
         rem->prev = chosen;
         rem->next = chosen->next;
 
@@ -293,6 +332,7 @@ AllocateResult BlockManager::allocate(
         }
         chosen->next = rem_raw;
         chosen->size = aligned;
+        chosen->split_generations += 1;
 
         all_blocks_.emplace(rem_raw, std::move(rem));
         blocks_by_addr_[rem_raw->address] = rem_raw;
@@ -301,6 +341,9 @@ AllocateResult BlockManager::allocate(
 
         split_count_ += 1;
         res.was_split = true;
+        if (record_telemetry) {
+            record_timeline_event(timestamp_ns, "split", rem_raw->address, rem_raw->size, chosen->segment_id, stream);
+        }
     }
 
     chosen->allocated = true;
@@ -308,6 +351,10 @@ AllocateResult BlockManager::allocate(
     chosen->pending_free = false;
     chosen->requested_size = requested_bytes;
     chosen->stream = stream;
+    chosen->alloc_timestamp_ns = timestamp_ns;
+    if (desired_lifetime != 0) {
+        chosen->lifetime_class = desired_lifetime;
+    }
     previously_freed_ptrs_.erase(chosen->address);
 
     total_allocated_bytes_ += chosen->size;
@@ -317,6 +364,24 @@ AllocateResult BlockManager::allocate(
 
     cache_hits_ += 1;
     bucket_hits_[target_bucket] += 1;
+
+    if (record_telemetry) {
+        record_timeline_event(timestamp_ns, "alloc", chosen->address, chosen->size, chosen->segment_id, stream);
+        AllocationDecisionRecord d;
+        d.timestamp_ns = timestamp_ns;
+        d.requested_size = requested_bytes;
+        d.aligned_size = aligned;
+        d.candidates_scanned = scanned;
+        d.selected_address = chosen->address;
+        d.selected_size = chosen->size;
+        d.strategy = use_first_fit ? "FirstFit" : "BestFit";
+        d.reason = res.was_split
+            ? "Selected compatible free block and split remainder"
+            : "Selected compatible free block without splitting";
+        d.was_split = res.was_split;
+        d.cuda_malloc_required = false;
+        record_decision(d);
+    }
 
     res.ptr = reinterpret_cast<void*>(chosen->address);
     res.allocated_size = chosen->size;
@@ -332,7 +397,10 @@ FreeStatus BlockManager::free_block(
     int device_id,
     bool defer_coalesce,
     void** out_stream,
-    std::size_t* out_size
+    std::size_t* out_size,
+    uint64_t* out_alloc_ts_ns,
+    uint64_t timestamp_ns,
+    bool record_telemetry
 ) {
     if (ptr == nullptr) {
         return FreeStatus::kNullPointer;
@@ -366,11 +434,25 @@ FreeStatus BlockManager::free_block(
     if (out_size != nullptr) {
         *out_size = block->size;
     }
+    if (out_alloc_ts_ns != nullptr) {
+        *out_alloc_ts_ns = block->alloc_timestamp_ns;
+    }
+    if (timestamp_ns > block->alloc_timestamp_ns && block->alloc_timestamp_ns > 0) {
+        const std::size_t b_idx = buckets_.bucket_for_size(block->size);
+        const double life_ns = static_cast<double>(timestamp_ns - block->alloc_timestamp_ns);
+        bucket_ema_lifetime_ns_[b_idx] = (bucket_ema_lifetime_ns_[b_idx] == 0.0)
+            ? life_ns
+            : (0.8 * bucket_ema_lifetime_ns_[b_idx] + 0.2 * life_ns);
+    }
 
     total_allocated_bytes_ -= block->size;
     total_requested_bytes_ -= block->requested_size;
     allocated_block_count_ -= 1;
     total_frees_ += 1;
+
+    if (record_telemetry) {
+        record_timeline_event(timestamp_ns, "free", block->address, block->size, block->segment_id, block->stream);
+    }
 
     block->allocated = false;
     block->requested_size = 0;
@@ -638,6 +720,81 @@ bool BlockManager::validate_invariants(std::string* error_out) const {
     }
 
     return true;
+}
+
+void BlockManager::set_min_split_bytes(std::size_t bytes) {
+    min_split_bytes_ = std::max(buckets_.alignment(), buckets_.align_size(bytes));
+}
+
+void BlockManager::record_timeline_event(
+    uint64_t ts_ns,
+    const std::string& type,
+    std::uintptr_t addr,
+    std::size_t size,
+    uint64_t seg_id,
+    void* stream
+) {
+    MemoryTimelineEvent ev;
+    ev.timestamp_ns = ts_ns;
+    ev.event_type = type;
+    ev.address = addr;
+    ev.size = size;
+    ev.segment_id = seg_id;
+    ev.stream_id = reinterpret_cast<std::uintptr_t>(stream);
+    timeline_.push_back(std::move(ev));
+    if (timeline_.size() > kMaxTimelineEvents) {
+        timeline_.pop_front();
+    }
+}
+
+void BlockManager::record_decision(const AllocationDecisionRecord& rec) {
+    decisions_.push_back(rec);
+    if (decisions_.size() > kMaxDecisionRecords) {
+        decisions_.pop_front();
+    }
+}
+
+void BlockManager::snapshot_blocks(
+    std::vector<SegmentSnapshot>& out_segments,
+    std::vector<BlockSnapshot>& out_blocks
+) const {
+    out_segments.clear();
+    out_blocks.clear();
+    for (const auto& kv : segments_) {
+        const SegmentMeta& seg = kv.second;
+        SegmentSnapshot ss;
+        ss.segment_id = seg.id;
+        ss.base_address = seg.base_address;
+        ss.size = seg.size;
+        ss.device_id = seg.device_id;
+        out_segments.push_back(ss);
+
+        MemoryBlock* cur = seg.head;
+        while (cur != nullptr) {
+            BlockSnapshot bs;
+            bs.address = cur->address;
+            bs.size = cur->size;
+            bs.requested_size = cur->requested_size;
+            bs.segment_id = cur->segment_id;
+            bs.device_id = cur->device_id;
+            bs.stream_id = reinterpret_cast<std::uintptr_t>(cur->stream);
+            bs.state = cur->allocated ? "allocated" : (cur->pending_free ? "pending_free" : "free");
+            bs.alloc_timestamp_ns = cur->alloc_timestamp_ns;
+            bs.lifetime_class = cur->lifetime_class;
+            bs.split_generations = cur->split_generations;
+            bs.coalesce_generations = cur->coalesce_generations;
+            out_blocks.push_back(std::move(bs));
+            cur = cur->next;
+        }
+    }
+}
+
+std::vector<MemoryTimelineEvent> BlockManager::timeline_events() const {
+    return {timeline_.begin(), timeline_.end()};
+}
+
+std::vector<AllocationDecisionRecord> BlockManager::decision_logs() const {
+    return {decisions_.begin(), decisions_.end()};
 }
 
 } // namespace gpu_aware

@@ -66,6 +66,22 @@ export const fetchReport = async (experimentId: string) =>
 export const fetchGraphList = async (): Promise<string[]> =>
   (await api.get('/api/reports/graphs/list')).data;
 
+export const fetchAllocatorBlocks = async () => (await api.get('/api/telemetry/blocks')).data;
+export const fetchWorkloadIntelligence = async () => (await api.get('/api/telemetry/workload')).data;
+export const fetchAdaptivePolicy = async () => (await api.get('/api/telemetry/policy')).data;
+export const updateAdaptivePolicy = async (payload: {
+  enable_adaptive: boolean;
+  enable_predictive_reclamation: boolean;
+  enable_lifetime_awareness: boolean;
+  enable_telemetry_logs: boolean;
+  pressure_threshold: number;
+  retention_threshold: number;
+  workload_probe?: string;
+}) => (await api.post('/api/telemetry/policy', payload)).data;
+export const fetchDecisionLogs = async (limit = 50) =>
+  (await api.get('/api/telemetry/decisions', { params: { limit } })).data;
+export const fetchAblationAnalytics = async () => (await api.get('/api/analytics/ablation')).data;
+
 export function wsUrl(path: string): string {
   const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   return `${proto}//${window.location.host}${path}`;
