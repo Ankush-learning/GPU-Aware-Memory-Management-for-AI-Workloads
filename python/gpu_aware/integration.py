@@ -2,6 +2,7 @@
 
 import ctypes
 import gc
+import json
 import os
 import sys
 from pathlib import Path
@@ -16,6 +17,21 @@ _LIB_HANDLE: Optional[ctypes.CDLL] = None
 _LIB_PATH: Optional[Path] = None
 _ACTIVE_ALLOCATOR = None
 _ACTIVE_MODE: str = "pytorch_native"
+
+
+class GpuAwarePredictorWeightsC(ctypes.Structure):
+    _fields_ = [
+        ("enabled", ctypes.c_int32),
+        ("bias", ctypes.c_double),
+        ("w_alloc_mb", ctypes.c_double),
+        ("w_delta_alloc_mb", ctypes.c_double),
+        ("w_alloc_rate_kops", ctypes.c_double),
+        ("w_mean_req_mb", ctypes.c_double),
+        ("w_free_ratio", ctypes.c_double),
+        ("reclaim_threshold_mb", ctypes.c_double),
+        ("min_free_ratio_to_reclaim", ctypes.c_double),
+        ("sample_interval_ops", ctypes.c_uint32),
+    ]
 
 
 def _shared_lib_filename() -> str:
@@ -119,6 +135,27 @@ def _load_library(explicit_path: Optional[str] = None) -> tuple[ctypes.CDLL, Pat
 
     lib.gpu_aware_naive_reset_counts.argtypes = []
     lib.gpu_aware_naive_reset_counts.restype = None
+
+    lib.gpu_aware_set_predictor_weights.argtypes = [ctypes.POINTER(GpuAwarePredictorWeightsC)]
+    lib.gpu_aware_set_predictor_weights.restype = ctypes.c_int
+
+    lib.gpu_aware_enable_trace.argtypes = [ctypes.c_int]
+    lib.gpu_aware_enable_trace.restype = None
+
+    lib.gpu_aware_get_trace_json.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int]
+    lib.gpu_aware_get_trace_json.restype = ctypes.c_int
+
+    lib.gpu_aware_get_blocks_json.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int]
+    lib.gpu_aware_get_blocks_json.restype = ctypes.c_int
+
+    lib.gpu_aware_get_predictor_stats.argtypes = [
+        ctypes.c_int,
+        ctypes.POINTER(ctypes.c_uint64),
+        ctypes.POINTER(ctypes.c_uint64),
+        ctypes.POINTER(ctypes.c_uint64),
+        ctypes.POINTER(ctypes.c_double),
+    ]
+    lib.gpu_aware_get_predictor_stats.restype = None
 
     _LIB_HANDLE = lib
     _LIB_PATH = lib_path
@@ -345,3 +382,75 @@ def get_naive_stats() -> NaiveAllocatorStats:
 def reset_naive_stats() -> None:
     lib, _ = _load_library()
     lib.gpu_aware_naive_reset_counts()
+
+
+def enable_trace(enabled: bool = True) -> None:
+    """Enable or disable lightweight C++ allocation trace recording."""
+    lib, _ = _load_library()
+    lib.gpu_aware_enable_trace(1 if enabled else 0)
+
+
+def get_trace(device: int = 0) -> dict:
+    """Return recorded C++ allocation trace and predictor counters."""
+    lib, _ = _load_library()
+    needed = lib.gpu_aware_get_trace_json(int(device), None, 0)
+    if needed <= 1:
+        return {"device_id": device, "samples": []}
+    buf = ctypes.create_string_buffer(needed + 64)
+    lib.gpu_aware_get_trace_json(int(device), buf, len(buf))
+    raw = buf.value.decode("utf-8", errors="replace")
+    return json.loads(raw) if raw else {"device_id": device, "samples": []}
+
+
+def set_predictor_weights(weights: dict) -> None:
+    """Load trained predictive-reclamation weights into the C++ allocator."""
+    lib, _ = _load_library()
+    c_w = GpuAwarePredictorWeightsC(
+        enabled=1 if weights.get("enabled", True) else 0,
+        bias=float(weights.get("bias", 0.0)),
+        w_alloc_mb=float(weights.get("w_alloc_mb", 1.0)),
+        w_delta_alloc_mb=float(weights.get("w_delta_alloc_mb", 0.5)),
+        w_alloc_rate_kops=float(weights.get("w_alloc_rate_kops", 0.0)),
+        w_mean_req_mb=float(weights.get("w_mean_req_mb", 0.0)),
+        w_free_ratio=float(weights.get("w_free_ratio", 0.0)),
+        reclaim_threshold_mb=float(weights.get("reclaim_threshold_mb", 256.0)),
+        min_free_ratio_to_reclaim=float(weights.get("min_free_ratio_to_reclaim", 0.25)),
+        sample_interval_ops=int(weights.get("sample_interval_ops", 1)),
+    )
+    if lib.gpu_aware_set_predictor_weights(ctypes.byref(c_w)) != 0:
+        raise RuntimeError("Failed to set predictor weights")
+
+
+def get_predictor_stats(device: int = 0) -> dict:
+    """Return online prediction and preemptive reclamation counters."""
+    lib, _ = _load_library()
+    preds = ctypes.c_uint64()
+    reclaims = ctypes.c_uint64()
+    reclaimed_b = ctypes.c_uint64()
+    last_mb = ctypes.c_double()
+    lib.gpu_aware_get_predictor_stats(
+        int(device),
+        ctypes.byref(preds),
+        ctypes.byref(reclaims),
+        ctypes.byref(reclaimed_b),
+        ctypes.byref(last_mb),
+    )
+    return {
+        "predictions_made": int(preds.value),
+        "preemptive_reclaims": int(reclaims.value),
+        "bytes_reclaimed": int(reclaimed_b.value),
+        "reclaimed_mb": round(int(reclaimed_b.value) / (1024 ** 2), 3),
+        "last_predicted_mb": round(float(last_mb.value), 3),
+    }
+
+
+def get_blocks(device: int = 0) -> dict:
+    """Return real-time C++ segments, physical memory blocks, fragmentation, and predictor stats."""
+    lib, _ = _load_library()
+    needed = lib.gpu_aware_get_blocks_json(int(device), None, 0)
+    if needed <= 1:
+        return {"device_id": device, "segments": [], "blocks": []}
+    buf = ctypes.create_string_buffer(needed + 64)
+    lib.gpu_aware_get_blocks_json(int(device), buf, len(buf))
+    raw = buf.value.decode("utf-8", errors="replace")
+    return json.loads(raw) if raw else {"device_id": device, "segments": [], "blocks": []}

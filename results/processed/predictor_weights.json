@@ -1,0 +1,19 @@
+{
+  "enabled": true,
+  "bias": -12.5575,
+  "w_alloc_mb": 1.036379,
+  "w_delta_alloc_mb": -0.23993,
+  "w_alloc_rate_kops": 0.017357,
+  "w_mean_req_mb": 0.84519,
+  "w_free_ratio": 9.773864,
+  "reclaim_threshold_mb": 486.325,
+  "min_free_ratio_to_reclaim": 0.25,
+  "sample_interval_ops": 1,
+  "training_meta": {
+    "num_traces": 3,
+    "num_samples": 6108,
+    "horizon_ops": 12,
+    "val_mae_mb": 13.173,
+    "val_r2": 0.9855
+  }
+}

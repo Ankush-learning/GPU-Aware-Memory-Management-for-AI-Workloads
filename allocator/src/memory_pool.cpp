@@ -1,14 +1,25 @@
 #include "memory_pool.h"
 
 #include <algorithm>
+#include <chrono>
+#include <iomanip>
 #include <limits>
+#include <sstream>
 #include <stdexcept>
 
 namespace gpu_aware {
 
 namespace {
 
-class DeviceGuard {
+    inline uint64_t steady_now_ns() noexcept {
+        return static_cast<uint64_t>(
+            std::chrono::duration_cast<std::chrono::nanoseconds>(
+                std::chrono::steady_clock::now().time_since_epoch()
+            ).count()
+        );
+    }
+
+    class DeviceGuard {
 public:
     explicit DeviceGuard(int target_device) : target_device_(target_device) {
         if (target_device_ < 0) {
@@ -296,6 +307,22 @@ void* DeviceMemoryPool::allocate(std::size_t requested_bytes, cudaStream_t strea
         stream,
         config_.enable_stream_safety
     );
+
+    if (predictor_.weights().enabled || predictor_.trace_enabled()) {
+        const FragmentationMetrics fm = block_manager_.fragmentation_metrics();
+        if (predictor_.on_operation(
+                steady_now_ns(),
+                fm.total_allocated_bytes,
+                fm.total_reserved_bytes,
+                fm.total_free_bytes,
+                requested_bytes)) {
+            const std::size_t reclaimed = reclaim_free_segments_locked();
+            if (reclaimed > 0) {
+                predictor_.record_reclamation(reclaimed);
+            }
+        }
+    }
+
     if (res.success) {
         return res.ptr;
     }
@@ -388,7 +415,17 @@ FreeStatus DeviceMemoryPool::deallocate(void* ptr, std::size_t size, cudaStream_
                               (!extra_streams.empty() || stream != blk.stream);
 
     if (!cross_stream) {
-        return block_manager_.free_block(ptr, device_id_, /*defer_coalesce=*/false);
+        const FreeStatus fst = block_manager_.free_block(ptr, device_id_, /*defer_coalesce=*/false);
+        if (fst == FreeStatus::kOk && (predictor_.weights().enabled || predictor_.trace_enabled())) {
+            const FragmentationMetrics fm = block_manager_.fragmentation_metrics();
+            if (predictor_.on_operation(steady_now_ns(), fm.total_allocated_bytes, fm.total_reserved_bytes, fm.total_free_bytes, 0)) {
+                const std::size_t reclaimed = reclaim_free_segments_locked();
+                if (reclaimed > 0) {
+                    predictor_.record_reclamation(reclaimed);
+                }
+            }
+        }
+        return fst;
     }
 
     const FreeStatus st = block_manager_.free_block(ptr, device_id_, /*defer_coalesce=*/true);
@@ -527,6 +564,87 @@ void DeviceMemoryPool::reset_counters() {
 bool DeviceMemoryPool::validate_invariants(std::string* error_out) {
     std::lock_guard<std::mutex> lock(mutex_);
     return block_manager_.validate_invariants(error_out);
+}
+
+void DeviceMemoryPool::set_predictor_weights(const PredictorWeights& w) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    predictor_.set_weights(w);
+}
+
+void DeviceMemoryPool::set_trace_enabled(bool enabled) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    predictor_.set_trace_enabled(enabled);
+}
+
+std::string DeviceMemoryPool::export_trace_json() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return predictor_.export_trace_json(device_id_);
+}
+
+void DeviceMemoryPool::predictor_stats(
+    uint64_t* predictions_made,
+    uint64_t* preemptive_reclaims,
+    uint64_t* bytes_reclaimed,
+    double* last_predicted_mb
+) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (predictions_made) *predictions_made = predictor_.predictions_made();
+    if (preemptive_reclaims) *preemptive_reclaims = predictor_.preemptive_reclaims();
+    if (bytes_reclaimed) *bytes_reclaimed = predictor_.bytes_reclaimed();
+    if (last_predicted_mb) *last_predicted_mb = predictor_.last_predicted_mb();
+}
+
+std::string DeviceMemoryPool::export_blocks_json() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    std::vector<SegmentSnapshot> segs;
+    std::vector<BlockSnapshot> blks;
+    block_manager_.snapshot_blocks(segs, blks);
+    const BlockManagerStats bstats = block_manager_.stats();
+    const FragmentationMetrics& fm = bstats.fragmentation;
+
+    std::ostringstream os;
+    os << std::fixed << std::setprecision(4);
+    os << "{";
+    os << "\"device_id\":" << device_id_ << ",";
+    os << "\"reserved_bytes\":" << fm.total_reserved_bytes << ",";
+    os << "\"allocated_bytes\":" << fm.total_allocated_bytes << ",";
+    os << "\"requested_bytes\":" << fm.total_requested_bytes << ",";
+    os << "\"free_bytes\":" << fm.total_free_bytes << ",";
+    os << "\"pending_free_bytes\":" << fm.pending_free_bytes << ",";
+    os << "\"largest_free_block_bytes\":" << fm.largest_free_block_bytes << ",";
+    os << "\"internal_fragmentation_ratio\":" << fm.internal_fragmentation_ratio << ",";
+    os << "\"external_fragmentation_ratio\":" << fm.external_fragmentation_ratio << ",";
+    os << "\"split_count\":" << bstats.split_count << ",";
+    os << "\"coalesce_count\":" << bstats.coalesce_count << ",";
+    os << "\"predictor\":{"
+       << "\"enabled\":" << (predictor_.weights().enabled ? "true" : "false") << ","
+       << "\"predictions_made\":" << predictor_.predictions_made() << ","
+       << "\"preemptive_reclaims\":" << predictor_.preemptive_reclaims() << ","
+       << "\"bytes_reclaimed\":" << predictor_.bytes_reclaimed() << ","
+       << "\"last_predicted_mb\":" << predictor_.last_predicted_mb()
+       << "},";
+    os << "\"segments\":[";
+    for (std::size_t i = 0; i < segs.size(); ++i) {
+        if (i > 0) os << ",";
+        os << "{\"segment_id\":" << segs[i].segment_id
+           << ",\"base_address\":" << segs[i].base_address
+           << ",\"size\":" << segs[i].size
+           << ",\"device_id\":" << segs[i].device_id << "}";
+    }
+    os << "],";
+    os << "\"blocks\":[";
+    for (std::size_t i = 0; i < blks.size(); ++i) {
+        if (i > 0) os << ",";
+        os << "{\"address\":" << blks[i].address
+           << ",\"size\":" << blks[i].size
+           << ",\"requested_size\":" << blks[i].requested_size
+           << ",\"segment_id\":" << blks[i].segment_id
+           << ",\"device_id\":" << blks[i].device_id
+           << ",\"stream_id\":" << blks[i].stream_id
+           << ",\"state\":\"" << blks[i].state << "\"}";
+    }
+    os << "]}";
+    return os.str();
 }
 
 } // namespace gpu_aware

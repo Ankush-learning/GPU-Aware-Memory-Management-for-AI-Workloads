@@ -2,6 +2,7 @@
 
 #include "block_manager.h"
 #include "cuda_runtime_loader.h"
+#include "predictor.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -64,6 +65,17 @@ public:
     int device_id() const noexcept { return device_id_; }
     const MemoryPoolConfig& config() const noexcept { return config_; }
 
+    void set_predictor_weights(const PredictorWeights& w);
+    void set_trace_enabled(bool enabled);
+    std::string export_trace_json();
+    std::string export_blocks_json();
+    void predictor_stats(
+        uint64_t* predictions_made,
+        uint64_t* preemptive_reclaims,
+        uint64_t* bytes_reclaimed,
+        double* last_predicted_mb
+    );
+
 private:
     struct PendingFreeEntry {
         void* ptr = nullptr;
@@ -83,6 +95,7 @@ private:
     int device_id_ = 0;
     MemoryPoolConfig config_;
     BlockManager block_manager_;
+    PredictorEngine predictor_;
     std::mutex mutex_;
 
     std::unordered_map<uint64_t, void*> segment_ptrs_;

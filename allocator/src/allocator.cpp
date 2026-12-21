@@ -97,6 +97,8 @@ DeviceMemoryPool* GpuAwareAllocator::get_or_create_pool(int device) {
         return it->second.get();
     }
     auto pool = std::make_unique<DeviceMemoryPool>(device, config_);
+    pool->set_predictor_weights(predictor_weights_);
+    pool->set_trace_enabled(trace_enabled_);
     DeviceMemoryPool* raw = pool.get();
     pools_.emplace(device, std::move(pool));
     return raw;
@@ -207,6 +209,56 @@ bool GpuAwareAllocator::validate_invariants(int device, std::string* error_out) 
 void GpuAwareAllocator::shutdown() {
     std::lock_guard<std::mutex> lock(mutex_);
     pools_.clear();
+}
+
+void GpuAwareAllocator::set_predictor_weights(const PredictorWeights& w) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    predictor_weights_ = w;
+    for (const auto& kv : pools_) {
+        kv.second->set_predictor_weights(w);
+    }
+}
+
+void GpuAwareAllocator::set_trace_enabled(bool enabled) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    trace_enabled_ = enabled;
+    for (const auto& kv : pools_) {
+        kv.second->set_trace_enabled(enabled);
+    }
+}
+
+std::string GpuAwareAllocator::export_trace_json(int device) {
+    DeviceMemoryPool* pool = find_pool(device);
+    if (pool == nullptr) {
+        return "{\"device_id\":" + std::to_string(device) + ",\"samples\":[]}";
+    }
+    return pool->export_trace_json();
+}
+
+std::string GpuAwareAllocator::export_blocks_json(int device) {
+    DeviceMemoryPool* pool = find_pool(device);
+    if (pool == nullptr) {
+        return "{\"device_id\":" + std::to_string(device) + ",\"segments\":[],\"blocks\":[]}";
+    }
+    return pool->export_blocks_json();
+}
+
+void GpuAwareAllocator::get_predictor_stats(
+    int device,
+    uint64_t* predictions_made,
+    uint64_t* preemptive_reclaims,
+    uint64_t* bytes_reclaimed,
+    double* last_predicted_mb
+) {
+    DeviceMemoryPool* pool = find_pool(device);
+    if (pool == nullptr) {
+        if (predictions_made) *predictions_made = 0;
+        if (preemptive_reclaims) *preemptive_reclaims = 0;
+        if (bytes_reclaimed) *bytes_reclaimed = 0;
+        if (last_predicted_mb) *last_predicted_mb = 0.0;
+        return;
+    }
+    pool->predictor_stats(predictions_made, preemptive_reclaims, bytes_reclaimed, last_predicted_mb);
 }
 
 } // namespace gpu_aware
@@ -413,6 +465,61 @@ GPU_AWARE_API void gpu_aware_shutdown() {
 
 GPU_AWARE_API const char* gpu_aware_last_error() {
     return g_last_error.c_str();
+}
+
+GPU_AWARE_API int gpu_aware_set_predictor_weights(const GpuAwarePredictorWeightsC* weights) {
+    if (weights == nullptr) return -1;
+    PredictorWeights pw;
+    pw.enabled = (weights->enabled != 0);
+    pw.bias = weights->bias;
+    pw.w_alloc_mb = weights->w_alloc_mb;
+    pw.w_delta_alloc_mb = weights->w_delta_alloc_mb;
+    pw.w_alloc_rate_kops = weights->w_alloc_rate_kops;
+    pw.w_mean_req_mb = weights->w_mean_req_mb;
+    pw.w_free_ratio = weights->w_free_ratio;
+    pw.reclaim_threshold_mb = weights->reclaim_threshold_mb;
+    pw.min_free_ratio_to_reclaim = weights->min_free_ratio_to_reclaim;
+    pw.sample_interval_ops = weights->sample_interval_ops;
+    GpuAwareAllocator::instance().set_predictor_weights(pw);
+    return 0;
+}
+
+GPU_AWARE_API void gpu_aware_enable_trace(int enable) {
+    GpuAwareAllocator::instance().set_trace_enabled(enable != 0);
+}
+
+GPU_AWARE_API int gpu_aware_get_trace_json(int device, char* buf, int buf_len) {
+    std::string json = GpuAwareAllocator::instance().export_trace_json(device);
+    const int needed = static_cast<int>(json.size()) + 1;
+    if (buf != nullptr && buf_len > 0) {
+        const std::size_t copy_len = std::min<std::size_t>(json.size(), static_cast<std::size_t>(buf_len - 1));
+        std::memcpy(buf, json.data(), copy_len);
+        buf[copy_len] = '\0';
+    }
+    return needed;
+}
+
+GPU_AWARE_API int gpu_aware_get_blocks_json(int device, char* buf, int buf_len) {
+    std::string json = GpuAwareAllocator::instance().export_blocks_json(device);
+    const int needed = static_cast<int>(json.size()) + 1;
+    if (buf != nullptr && buf_len > 0) {
+        const std::size_t copy_len = std::min<std::size_t>(json.size(), static_cast<std::size_t>(buf_len - 1));
+        std::memcpy(buf, json.data(), copy_len);
+        buf[copy_len] = '\0';
+    }
+    return needed;
+}
+
+GPU_AWARE_API void gpu_aware_get_predictor_stats(
+    int device,
+    uint64_t* predictions_made,
+    uint64_t* preemptive_reclaims,
+    uint64_t* bytes_reclaimed,
+    double* last_predicted_mb
+) {
+    GpuAwareAllocator::instance().get_predictor_stats(
+        device, predictions_made, preemptive_reclaims, bytes_reclaimed, last_predicted_mb
+    );
 }
 
 } // extern "C"

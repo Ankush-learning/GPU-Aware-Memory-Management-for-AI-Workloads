@@ -35,6 +35,23 @@ enum class FreeStatus {
     kNotDeferred,
 };
 
+struct SegmentSnapshot {
+    uint64_t segment_id = 0;
+    std::uintptr_t base_address = 0;
+    std::size_t size = 0;
+    int device_id = 0;
+};
+
+struct BlockSnapshot {
+    std::uintptr_t address = 0;
+    std::size_t size = 0;
+    std::size_t requested_size = 0;
+    uint64_t segment_id = 0;
+    int device_id = 0;
+    std::uintptr_t stream_id = 0;
+    std::string state; // "allocated", "free", "pending_free"
+};
+
 struct MemoryBlock {
     std::uintptr_t address = 0;
     std::size_t size = 0;
@@ -135,6 +152,10 @@ public:
     void mark_all_free_blocks_stream_neutral();
 
     bool lookup_block(void* ptr, MemoryBlock* out_copy) const;
+    void snapshot_blocks(
+        std::vector<SegmentSnapshot>& out_segments,
+        std::vector<BlockSnapshot>& out_blocks
+    ) const;
 
     FragmentationMetrics fragmentation_metrics() const;
     BlockManagerStats stats() const;

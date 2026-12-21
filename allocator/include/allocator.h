@@ -95,6 +95,31 @@ GPU_AWARE_API int gpu_aware_validate_invariants(int device);
 GPU_AWARE_API void gpu_aware_shutdown();
 GPU_AWARE_API const char* gpu_aware_last_error();
 
+typedef struct GpuAwarePredictorWeightsC {
+    int32_t enabled;
+    double bias;
+    double w_alloc_mb;
+    double w_delta_alloc_mb;
+    double w_alloc_rate_kops;
+    double w_mean_req_mb;
+    double w_free_ratio;
+    double reclaim_threshold_mb;
+    double min_free_ratio_to_reclaim;
+    uint32_t sample_interval_ops;
+} GpuAwarePredictorWeightsC;
+
+GPU_AWARE_API int gpu_aware_set_predictor_weights(const GpuAwarePredictorWeightsC* weights);
+GPU_AWARE_API void gpu_aware_enable_trace(int enable);
+GPU_AWARE_API int gpu_aware_get_trace_json(int device, char* buf, int buf_len);
+GPU_AWARE_API int gpu_aware_get_blocks_json(int device, char* buf, int buf_len);
+GPU_AWARE_API void gpu_aware_get_predictor_stats(
+    int device,
+    uint64_t* predictions_made,
+    uint64_t* preemptive_reclaims,
+    uint64_t* bytes_reclaimed,
+    double* last_predicted_mb
+);
+
 #ifdef __cplusplus
 }
 #endif
@@ -118,6 +143,18 @@ public:
     bool validate_invariants(int device, std::string* error_out = nullptr);
     void shutdown();
 
+    void set_predictor_weights(const PredictorWeights& w);
+    void set_trace_enabled(bool enabled);
+    std::string export_trace_json(int device);
+    std::string export_blocks_json(int device);
+    void get_predictor_stats(
+        int device,
+        uint64_t* predictions_made,
+        uint64_t* preemptive_reclaims,
+        uint64_t* bytes_reclaimed,
+        double* last_predicted_mb
+    );
+
     const MemoryPoolConfig& config() const noexcept { return config_; }
 
 private:
@@ -129,6 +166,8 @@ private:
 
     std::mutex mutex_;
     MemoryPoolConfig config_{};
+    PredictorWeights predictor_weights_{};
+    bool trace_enabled_ = false;
     std::unordered_map<int, std::unique_ptr<DeviceMemoryPool>> pools_;
 };
 

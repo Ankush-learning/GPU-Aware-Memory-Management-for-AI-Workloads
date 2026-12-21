@@ -640,4 +640,35 @@ bool BlockManager::validate_invariants(std::string* error_out) const {
     return true;
 }
 
+void BlockManager::snapshot_blocks(
+    std::vector<SegmentSnapshot>& out_segments,
+    std::vector<BlockSnapshot>& out_blocks
+) const {
+    out_segments.clear();
+    out_blocks.clear();
+    for (const auto& kv : segments_) {
+        const SegmentMeta& seg = kv.second;
+        SegmentSnapshot ss;
+        ss.segment_id = seg.id;
+        ss.base_address = seg.base_address;
+        ss.size = seg.size;
+        ss.device_id = seg.device_id;
+        out_segments.push_back(ss);
+
+        MemoryBlock* cur = seg.head;
+        while (cur != nullptr) {
+            BlockSnapshot bs;
+            bs.address = cur->address;
+            bs.size = cur->size;
+            bs.requested_size = cur->requested_size;
+            bs.segment_id = cur->segment_id;
+            bs.device_id = cur->device_id;
+            bs.stream_id = reinterpret_cast<std::uintptr_t>(cur->stream);
+            bs.state = cur->allocated ? "allocated" : (cur->pending_free ? "pending_free" : "free");
+            out_blocks.push_back(std::move(bs));
+            cur = cur->next;
+        }
+    }
+}
+
 } // namespace gpu_aware

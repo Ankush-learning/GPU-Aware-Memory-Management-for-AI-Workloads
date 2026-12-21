@@ -26,6 +26,7 @@ add_library(gpu_aware_core STATIC
     src/size_buckets.cpp
     src/fragmentation.cpp
     src/block_manager.cpp
+    src/predictor.cpp
 )
 target_include_directories(gpu_aware_core
     PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include"
@@ -54,6 +55,7 @@ add_library(gpu_aware_allocator SHARED
     src/size_buckets.cpp
     src/fragmentation.cpp
     src/block_manager.cpp
+    src/predictor.cpp
     src/memory_pool.cpp
     src/allocator.cpp
 )

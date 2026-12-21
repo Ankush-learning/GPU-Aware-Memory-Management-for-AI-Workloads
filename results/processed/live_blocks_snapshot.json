@@ -1,0 +1,571 @@
+{
+  "device_id": 0,
+  "reserved_bytes": 127926272,
+  "allocated_bytes": 74579968,
+  "requested_bytes": 74569816,
+  "free_bytes": 53346304,
+  "pending_free_bytes": 0,
+  "largest_free_block_bytes": 16852992,
+  "internal_fragmentation_ratio": 0.0001,
+  "external_fragmentation_ratio": 0.6841,
+  "split_count": 60,
+  "coalesce_count": 11,
+  "predictor": {
+    "enabled": true,
+    "predictions_made": 82,
+    "preemptive_reclaims": 0,
+    "bytes_reclaimed": 0,
+    "last_predicted_mb": 67.3061
+  },
+  "segments": [
+    {
+      "segment_id": 7,
+      "base_address": 30251417600,
+      "size": 20971520,
+      "device_id": 0
+    },
+    {
+      "segment_id": 2,
+      "base_address": 30146560000,
+      "size": 20971520,
+      "device_id": 0
+    },
+    {
+      "segment_id": 1,
+      "base_address": 30144462848,
+      "size": 2097152,
+      "device_id": 0
+    },
+    {
+      "segment_id": 3,
+      "base_address": 30167531520,
+      "size": 20971520,
+      "device_id": 0
+    },
+    {
+      "segment_id": 4,
+      "base_address": 30188503040,
+      "size": 20971520,
+      "device_id": 0
+    },
+    {
+      "segment_id": 5,
+      "base_address": 30209474560,
+      "size": 20971520,
+      "device_id": 0
+    },
+    {
+      "segment_id": 6,
+      "base_address": 30230446080,
+      "size": 20971520,
+      "device_id": 0
+    }
+  ],
+  "blocks": [
+    {
+      "address": 30251417600,
+      "size": 4118528,
+      "requested_size": 4118244,
+      "segment_id": 7,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "allocated"
+    },
+    {
+      "address": 30255536128,
+      "size": 16852992,
+      "requested_size": 0,
+      "segment_id": 7,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "free"
+    },
+    {
+      "address": 30146560000,
+      "size": 2116096,
+      "requested_size": 2115896,
+      "segment_id": 2,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "allocated"
+    },
+    {
+      "address": 30148676096,
+      "size": 6153728,
+      "requested_size": 0,
+      "segment_id": 2,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "free"
+    },
+    {
+      "address": 30154829824,
+      "size": 2722816,
+      "requested_size": 2722740,
+      "segment_id": 2,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "allocated"
+    },
+    {
+      "address": 30157552640,
+      "size": 1950208,
+      "requested_size": 1949776,
+      "segment_id": 2,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "allocated"
+    },
+    {
+      "address": 30159502848,
+      "size": 1193472,
+      "requested_size": 1192984,
+      "segment_id": 2,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "allocated"
+    },
+    {
+      "address": 30160696320,
+      "size": 472064,
+      "requested_size": 0,
+      "segment_id": 2,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "free"
+    },
+    {
+      "address": 30161168384,
+      "size": 4005376,
+      "requested_size": 4005156,
+      "segment_id": 2,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "allocated"
+    },
+    {
+      "address": 30165173760,
+      "size": 438784,
+      "requested_size": 438684,
+      "segment_id": 2,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "allocated"
+    },
+    {
+      "address": 30165612544,
+      "size": 945152,
+      "requested_size": 944716,
+      "segment_id": 2,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "allocated"
+    },
+    {
+      "address": 30166557696,
+      "size": 973824,
+      "requested_size": 0,
+      "segment_id": 2,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "free"
+    },
+    {
+      "address": 30144462848,
+      "size": 507904,
+      "requested_size": 507820,
+      "segment_id": 1,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "allocated"
+    },
+    {
+      "address": 30144970752,
+      "size": 1359872,
+      "requested_size": 1359412,
+      "segment_id": 1,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "allocated"
+    },
+    {
+      "address": 30146330624,
+      "size": 229376,
+      "requested_size": 0,
+      "segment_id": 1,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "free"
+    },
+    {
+      "address": 30167531520,
+      "size": 3716608,
+      "requested_size": 3716460,
+      "segment_id": 3,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "allocated"
+    },
+    {
+      "address": 30171248128,
+      "size": 1704448,
+      "requested_size": 1704244,
+      "segment_id": 3,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "allocated"
+    },
+    {
+      "address": 30172952576,
+      "size": 2057216,
+      "requested_size": 0,
+      "segment_id": 3,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "free"
+    },
+    {
+      "address": 30175009792,
+      "size": 2529280,
+      "requested_size": 2529100,
+      "segment_id": 3,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "allocated"
+    },
+    {
+      "address": 30177539072,
+      "size": 2615296,
+      "requested_size": 2614888,
+      "segment_id": 3,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "allocated"
+    },
+    {
+      "address": 30180154368,
+      "size": 2342912,
+      "requested_size": 2342572,
+      "segment_id": 3,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "allocated"
+    },
+    {
+      "address": 30182497280,
+      "size": 1772544,
+      "requested_size": 1772380,
+      "segment_id": 3,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "allocated"
+    },
+    {
+      "address": 30184269824,
+      "size": 3294208,
+      "requested_size": 3293900,
+      "segment_id": 3,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "allocated"
+    },
+    {
+      "address": 30187564032,
+      "size": 347136,
+      "requested_size": 346772,
+      "segment_id": 3,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "allocated"
+    },
+    {
+      "address": 30187911168,
+      "size": 473088,
+      "requested_size": 472656,
+      "segment_id": 3,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "allocated"
+    },
+    {
+      "address": 30188384256,
+      "size": 118784,
+      "requested_size": 0,
+      "segment_id": 3,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "free"
+    },
+    {
+      "address": 30188503040,
+      "size": 4716032,
+      "requested_size": 0,
+      "segment_id": 4,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "free"
+    },
+    {
+      "address": 30193219072,
+      "size": 3541504,
+      "requested_size": 3541480,
+      "segment_id": 4,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "allocated"
+    },
+    {
+      "address": 30196760576,
+      "size": 11635712,
+      "requested_size": 0,
+      "segment_id": 4,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "free"
+    },
+    {
+      "address": 30208396288,
+      "size": 1014784,
+      "requested_size": 1014548,
+      "segment_id": 4,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "allocated"
+    },
+    {
+      "address": 30209411072,
+      "size": 18944,
+      "requested_size": 18824,
+      "segment_id": 4,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "allocated"
+    },
+    {
+      "address": 30209430016,
+      "size": 44544,
+      "requested_size": 0,
+      "segment_id": 4,
+      "device_id": 0,
+      "stream_id": 18446744073709551615,
+      "state": "free"
+    },
+    {
+      "address": 30209474560,
+      "size": 3158528,
+      "requested_size": 3158224,
+      "segment_id": 5,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "allocated"
+    },
+    {
+      "address": 30212633088,
+      "size": 1999872,
+      "requested_size": 1999568,
+      "segment_id": 5,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "allocated"
+    },
+    {
+      "address": 30214632960,
+      "size": 1176576,
+      "requested_size": 1176408,
+      "segment_id": 5,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "allocated"
+    },
+    {
+      "address": 30215809536,
+      "size": 74752,
+      "requested_size": 0,
+      "segment_id": 5,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "free"
+    },
+    {
+      "address": 30215884288,
+      "size": 2468352,
+      "requested_size": 2468240,
+      "segment_id": 5,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "allocated"
+    },
+    {
+      "address": 30218352640,
+      "size": 1814528,
+      "requested_size": 1814140,
+      "segment_id": 5,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "allocated"
+    },
+    {
+      "address": 30220167168,
+      "size": 44032,
+      "requested_size": 0,
+      "segment_id": 5,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "free"
+    },
+    {
+      "address": 30220211200,
+      "size": 2584576,
+      "requested_size": 2584352,
+      "segment_id": 5,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "allocated"
+    },
+    {
+      "address": 30222795776,
+      "size": 4647424,
+      "requested_size": 0,
+      "segment_id": 5,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "free"
+    },
+    {
+      "address": 30227443200,
+      "size": 1894400,
+      "requested_size": 1894184,
+      "segment_id": 5,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "allocated"
+    },
+    {
+      "address": 30229337600,
+      "size": 890368,
+      "requested_size": 889940,
+      "segment_id": 5,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "allocated"
+    },
+    {
+      "address": 30230227968,
+      "size": 218112,
+      "requested_size": 0,
+      "segment_id": 5,
+      "device_id": 0,
+      "stream_id": 18446744073709551615,
+      "state": "free"
+    },
+    {
+      "address": 30230446080,
+      "size": 3425792,
+      "requested_size": 3425556,
+      "segment_id": 6,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "allocated"
+    },
+    {
+      "address": 30233871872,
+      "size": 3745280,
+      "requested_size": 3745164,
+      "segment_id": 6,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "allocated"
+    },
+    {
+      "address": 30237617152,
+      "size": 4946944,
+      "requested_size": 0,
+      "segment_id": 6,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "free"
+    },
+    {
+      "address": 30242564096,
+      "size": 2857984,
+      "requested_size": 2857756,
+      "segment_id": 6,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "allocated"
+    },
+    {
+      "address": 30245422080,
+      "size": 1294336,
+      "requested_size": 1293836,
+      "segment_id": 6,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "allocated"
+    },
+    {
+      "address": 30246716416,
+      "size": 32256,
+      "requested_size": 0,
+      "segment_id": 6,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "free"
+    },
+    {
+      "address": 30246748672,
+      "size": 1674752,
+      "requested_size": 1674244,
+      "segment_id": 6,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "allocated"
+    },
+    {
+      "address": 30248423424,
+      "size": 1023488,
+      "requested_size": 1023292,
+      "segment_id": 6,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "allocated"
+    },
+    {
+      "address": 30249446912,
+      "size": 39936,
+      "requested_size": 0,
+      "segment_id": 6,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "free"
+    },
+    {
+      "address": 30249486848,
+      "size": 1466880,
+      "requested_size": 1466376,
+      "segment_id": 6,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "allocated"
+    },
+    {
+      "address": 30250953728,
+      "size": 375296,
+      "requested_size": 375284,
+      "segment_id": 6,
+      "device_id": 0,
+      "stream_id": 0,
+      "state": "allocated"
+    },
+    {
+      "address": 30251329024,
+      "size": 88576,
+      "requested_size": 0,
+      "segment_id": 6,
+      "device_id": 0,
+      "stream_id": 18446744073709551615,
+      "state": "free"
+    }
+  ],
+  "pattern": "random_sizes"
+}
