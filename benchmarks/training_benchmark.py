@@ -56,15 +56,47 @@ WORKLOAD_CONFIGS = [
         "timed_steps": 10,
         "trials": 3,
     },
+    {
+        "model_name": "resnet50",
+        "batch_size": 32,
+        "input_spec": "3x224x224",
+        "precision": "fp32",
+        "optimizer": "AdamW",
+        "warmup_steps": 2,
+        "timed_steps": 6,
+        "trials": 2,
+    },
+    {
+        "model_name": "transformer_large",
+        "batch_size": 16,
+        "input_spec": "seq_len=256,vocab=16384,L=8,d=512",
+        "precision": "fp32",
+        "optimizer": "AdamW",
+        "warmup_steps": 2,
+        "timed_steps": 6,
+        "trials": 2,
+    },
+    {
+        "model_name": "vit_b_16",
+        "batch_size": 24,
+        "input_spec": "3x224x224,86.6M_params",
+        "precision": "fp32",
+        "optimizer": "AdamW",
+        "warmup_steps": 2,
+        "timed_steps": 6,
+        "trials": 2,
+    },
 ]
+
+DEFAULT_MODELS = ["resnet18", "transformer"]
 
 
 def _build_workload(cfg: dict, seed: int):
     name = cfg["model_name"]
     bs = cfg["batch_size"]
     torch.manual_seed(seed)
-    if name == "resnet18":
-        model = build_resnet("resnet18", num_classes=1000, device="cuda")
+    if name in ("resnet18", "resnet50", "vit_b_16"):
+        model = build_resnet(name, num_classes=1000, device="cuda")
         x, y = make_synthetic_vision_batch(bs, image_size=224, num_classes=1000, seed=seed, device="cuda")
     elif name == "transformer":
         model = build_transformer(
@@ -77,6 +109,17 @@ def _build_workload(cfg: dict, seed: int):
             device="cuda",
         )
         x, y = make_synthetic_sequence_batch(bs, seq_len=128, vocab_size=8192, seed=seed, device="cuda")
+    elif name == "transformer_large":
+        model = build_transformer(
+            vocab_size=16384,
+            d_model=512,
+            nhead=8,
+            num_layers=8,
+            dim_feedforward=2048,
+            max_seq_len=512,
+            device="cuda",
+        )
+        x, y = make_synthetic_sequence_batch(bs, seq_len=256, vocab_size=16384, seed=seed, device="cuda")
     else:
         raise ValueError(f"Unknown model: {name}")
 
@@ -89,21 +132,39 @@ def _build_workload(cfg: dict, seed: int):
 def _step_fn(model_name: str, model: nn.Module, opt: torch.optim.Optimizer, crit: nn.Module, x: torch.Tensor, y: torch.Tensor) -> float:
     opt.zero_grad(set_to_none=True)
     logits = model(x)
-    if model_name == "transformer":
-        loss = crit(logits.view(-1, logits.size(-1)), y.view(-1))
-    else:
-        loss = crit(logits, y)
+    loss = crit(logits.view(-1, logits.size(-1)), y.view(-1)) if model_name.startswith("transformer") else crit(logits, y)
     loss.backward()
     opt.step()
     return float(loss.detach().cpu().item())
 
 
-def run_worker(allocator_name: str) -> dict:
+def run_worker(
+    allocator_name: str,
+    selected_models: list[str] | None = None,
+    batch_size_override: int | None = None,
+    timed_steps_override: int | None = None,
+    warmup_steps_override: int | None = None,
+    trials_override: int | None = None,
+) -> dict:
     activate_allocator(allocator_name)
     torch.cuda.init()
     rows = []
 
-    for cfg in WORKLOAD_CONFIGS:
+    wanted = {m.strip() for m in (selected_models or DEFAULT_MODELS) if m.strip()}
+    configs = [c for c in WORKLOAD_CONFIGS if c["model_name"] in wanted]
+    if not configs:
+        raise ValueError(f"No valid models matched: {selected_models}")
+
+    for base_cfg in configs:
+        cfg = dict(base_cfg)
+        if batch_size_override is not None:
+            cfg["batch_size"] = batch_size_override
+        if timed_steps_override is not None:
+            cfg["timed_steps"] = timed_steps_override
+        if warmup_steps_override is not None:
+            cfg["warmup_steps"] = warmup_steps_override
+        if trials_override is not None:
+            cfg["trials"] = trials_override
         m_name = cfg["model_name"]
         bs = cfg["batch_size"]
         warmup = cfg["warmup_steps"]
@@ -144,7 +205,7 @@ def run_worker(allocator_name: str) -> dict:
                 ev_s.record()
                 opt.zero_grad(set_to_none=True)
                 logits = model(x)
-                if m_name == "transformer":
+                if m_name.startswith("transformer"):
                     loss = crit(logits.view(-1, logits.size(-1)), y.view(-1))
                 else:
                     loss = crit(logits, y)
@@ -213,21 +274,53 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--allocator", type=str, default=None)
     parser.add_argument("--worker-out", type=str, default=None)
+    parser.add_argument("--allocators", type=str, default=None)
+    parser.add_argument("--models", type=str, default=None, help="Comma-separated models: resnet18,transformer")
+    parser.add_argument("--batch-size", type=int, default=None)
+    parser.add_argument("--timed-steps", type=int, default=None)
+    parser.add_argument("--warmup-steps", type=int, default=None)
+    parser.add_argument("--trials", type=int, default=None)
+    parser.add_argument("--out-dir", type=str, default=None)
     args = parser.parse_args()
 
+    selected_models = [m.strip() for m in args.models.split(",")] if args.models else None
+
     if args.allocator:
-        res = run_worker(args.allocator)
+        res = run_worker(
+            args.allocator,
+            selected_models=selected_models,
+            batch_size_override=args.batch_size,
+            timed_steps_override=args.timed_steps,
+            warmup_steps_override=args.warmup_steps,
+            trials_override=args.trials,
+        )
         write_json(Path(args.worker_out), res)
         return
 
+    allocs = [a.strip() for a in args.allocators.split(",") if a.strip()] if args.allocators else ALLOCATORS
+    extra_args: list[str] = []
+    if args.models:
+        extra_args.extend(["--models", args.models])
+    if args.batch_size is not None:
+        extra_args.extend(["--batch-size", str(args.batch_size)])
+    if args.timed_steps is not None:
+        extra_args.extend(["--timed-steps", str(args.timed_steps)])
+    if args.warmup_steps is not None:
+        extra_args.extend(["--warmup-steps", str(args.warmup_steps)])
+    if args.trials is not None:
+        extra_args.extend(["--trials", str(args.trials)])
+
+    raw_dir = Path(args.out_dir) / "raw" if args.out_dir else RAW_DIR
+    proc_dir = Path(args.out_dir) / "processed" if args.out_dir else PROCESSED_DIR
+
     print("=== Running Experiment 5: Real AI Model Training Benchmark ===")
-    worker_results = run_allocator_subprocesses(Path(__file__), ALLOCATORS)
+    worker_results = run_allocator_subprocesses(Path(__file__), allocs, extra_args=extra_args)
     all_rows = []
-    for alloc in ALLOCATORS:
+    for alloc in allocs:
         all_rows.extend(worker_results[alloc]["rows"])
 
-    write_json(RAW_DIR / "exp5_training_raw.json", worker_results)
-    write_csv(PROCESSED_DIR / "exp5_training_benchmark.csv", all_rows)
+    write_json(raw_dir / "exp5_training_raw.json", worker_results)
+    write_csv(proc_dir / "exp5_training_benchmark.csv", all_rows)
 
     for r in all_rows:
         print(

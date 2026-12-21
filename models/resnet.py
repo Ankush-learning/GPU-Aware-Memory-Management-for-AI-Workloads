@@ -15,8 +15,10 @@ def build_resnet(
         model = tv_models.resnet18(weights=None, num_classes=num_classes)
     elif arch_l == "resnet50":
         model = tv_models.resnet50(weights=None, num_classes=num_classes)
+    elif arch_l == "vit_b_16":
+        model = tv_models.vit_b_16(weights=None, num_classes=num_classes)
     else:
-        raise ValueError(f"Unsupported ResNet architecture: {arch!r} (choose 'resnet18' or 'resnet50')")
+        raise ValueError(f"Unsupported vision architecture: {arch!r} (choose 'resnet18', 'resnet50', or 'vit_b_16')")
     return model.to(device)
 
 

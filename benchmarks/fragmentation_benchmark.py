@@ -137,16 +137,19 @@ def _run_pattern(pattern: str, allocator_name: str) -> dict:
     }
 
 
-def run_worker(allocator_name: str) -> dict:
+DEFAULT_PATTERNS = [
+    "repeated_small",
+    "mixed_small_large",
+    "random_sizes",
+    "alternating_alloc_free",
+    "long_running_sequence",
+]
+
+
+def run_worker(allocator_name: str, selected_patterns: list[str] | None = None) -> dict:
     activate_allocator(allocator_name)
     torch.cuda.init()
-    patterns = [
-        "repeated_small",
-        "mixed_small_large",
-        "random_sizes",
-        "alternating_alloc_free",
-        "long_running_sequence",
-    ]
+    patterns = selected_patterns if selected_patterns else DEFAULT_PATTERNS
     rows = [_run_pattern(p, allocator_name) for p in patterns]
     return {"allocator": allocator_name, "rows": rows}
 
@@ -155,21 +158,31 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--allocator", type=str, default=None)
     parser.add_argument("--worker-out", type=str, default=None)
+    parser.add_argument("--allocators", type=str, default=None)
+    parser.add_argument("--patterns", type=str, default=None)
+    parser.add_argument("--out-dir", type=str, default=None)
     args = parser.parse_args()
 
+    selected_patterns = [p.strip() for p in args.patterns.split(",") if p.strip()] if args.patterns else None
+
     if args.allocator:
-        res = run_worker(args.allocator)
+        res = run_worker(args.allocator, selected_patterns=selected_patterns)
         write_json(Path(args.worker_out), res)
         return
 
+    allocs = [a.strip() for a in args.allocators.split(",") if a.strip()] if args.allocators else ALLOCATORS
+    extra_args = ["--patterns", args.patterns] if args.patterns else []
+    raw_dir = Path(args.out_dir) / "raw" if args.out_dir else RAW_DIR
+    proc_dir = Path(args.out_dir) / "processed" if args.out_dir else PROCESSED_DIR
+
     print("=== Running Experiment 2: Memory Fragmentation Benchmark ===")
-    worker_results = run_allocator_subprocesses(Path(__file__), ALLOCATORS)
+    worker_results = run_allocator_subprocesses(Path(__file__), allocs, extra_args=extra_args)
     all_rows = []
-    for alloc in ALLOCATORS:
+    for alloc in allocs:
         all_rows.extend(worker_results[alloc]["rows"])
 
-    write_json(RAW_DIR / "exp2_fragmentation_raw.json", worker_results)
-    write_csv(PROCESSED_DIR / "exp2_fragmentation.csv", all_rows)
+    write_json(raw_dir / "exp2_fragmentation_raw.json", worker_results)
+    write_csv(proc_dir / "exp2_fragmentation.csv", all_rows)
 
     for r in all_rows:
         print(
