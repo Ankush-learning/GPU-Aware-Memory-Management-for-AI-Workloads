@@ -92,14 +92,18 @@ Supports `resnet18`, `transformer`, **`resnet50`** (`BS=32`), **`transformer_lar
 
 | Model & Config | Allocator | Step Time (ms) | Throughput (samples/s) | Peak Reserved (MiB) | `cudaMalloc` Calls |
 | :--- | :--- | :---: | :---: | :---: | :---: |
-| **ResNet-50** (`BS=32`, FP32, AdamW) | `naive_cuda` | `908.58` | `35.2` | `2,968.3` | `5,386` |
-| **ResNet-50** (`BS=32`, FP32, AdamW) | `pytorch_native` | `592.97` | `54.0` | `3,338.0` | `128` |
-| **ResNet-50** (`BS=32`, FP32, AdamW) | **`gpu_aware`** | **`465.84`** | **`68.7`** | `3,268.0` | **`85`** |
-| **ResNet-50** (`BS=32`, FP32, AdamW) | `gpu_aware_predictive` | `753.22` | `42.5` | `3,268.0` | `565` |
-| **Transformer-Large** (`BS=16`, `seq=256`) | `naive_cuda` | `897.70` | `17.8` | `2,725.5` | `4,937` |
-| **Transformer-Large** (`BS=16`, `seq=256`) | `pytorch_native` | **`554.16`** | **`28.9`** | `2,980.0` | `80` |
-| **Transformer-Large** (`BS=16`, `seq=256`) | `gpu_aware` | `668.50` | `23.9` | `2,932.0` | **`56`** |
-| **Transformer-Large** (`BS=16`, `seq=256`) | `gpu_aware_predictive` | `590.96` | `27.1` | **`2,752.0`** | `271` |
+| **ResNet-50** (`BS=32`, FP32, AdamW) | `naive_cuda` | `584.09` | `54.8` | `2,968.3` | `5,386` |
+| **ResNet-50** (`BS=32`, FP32, AdamW) | **`pytorch_native`** | **`229.20`** | **`139.6`** | `3,338.0` | `128` |
+| **ResNet-50** (`BS=32`, FP32, AdamW) | `gpu_aware` | `229.78` | `139.3` | `3,268.0` | **`85`** |
+| **ResNet-50** (`BS=32`, FP32, AdamW) | `gpu_aware_predictive` | `349.68` | `91.5` | `3,268.0` | `565` |
+| **Transformer-Large** (`BS=16`, `seq=256`) | `naive_cuda` | `505.44` | `31.7` | `2,725.5` | `4,937` |
+| **Transformer-Large** (`BS=16`, `seq=256`) | `pytorch_native` | `218.14` | `73.3` | `2,980.0` | `80` |
+| **Transformer-Large** (`BS=16`, `seq=256`) | **`gpu_aware`** | **`215.16`** | **`74.4`** | `2,932.0` | **`56`** |
+| **Transformer-Large** (`BS=16`, `seq=256`) | `gpu_aware_predictive` | `261.86` | `61.1` | **`2,752.0`** | `271` |
+| **ViT-B/16** (`86.6M` params, `BS=24`, FP32) | `naive_cuda` | `1,057.65` | `22.7` | **`3,946.6`** | `6,740` |
+| **ViT-B/16** (`86.6M` params, `BS=24`, FP32) | `pytorch_native` | `607.04` | `39.5` | `4,232.0` | `140` |
+| **ViT-B/16** (`86.6M` params, `BS=24`, FP32) | **`gpu_aware`** | **`585.16`** | **`41.0`** | `4,330.0` | **`127`** |
+| **ViT-B/16** (`86.6M` params, `BS=24`, FP32) | `gpu_aware_predictive` | `649.37` | `37.0` | `4,370.0` | `625` |
 
 ### Related Work Comparison
 
