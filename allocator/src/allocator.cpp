@@ -480,6 +480,7 @@ GPU_AWARE_API int gpu_aware_set_predictor_weights(const GpuAwarePredictorWeights
     pw.reclaim_threshold_mb = weights->reclaim_threshold_mb;
     pw.min_free_ratio_to_reclaim = weights->min_free_ratio_to_reclaim;
     pw.sample_interval_ops = weights->sample_interval_ops;
+    pw.model_version = weights->model_version > 0 ? weights->model_version : 1;
     GpuAwareAllocator::instance().set_predictor_weights(pw);
     return 0;
 }

@@ -93,7 +93,7 @@ def run_worker(
                     if num_streams > 1 and (step % 8 == 0):
                         next_st = streams[(s_idx + 1) % num_streams]
                         next_st.wait_stream(st)
-                        if allocator_name in ("gpu_aware", "gpu_aware_predictive"):
+                        if allocator_name.startswith("gpu_aware"):
                             gpu_aware.record_stream(y, next_st)
                         elif allocator_name == "pytorch_native":
                             y.record_stream(next_st)
@@ -129,7 +129,7 @@ def run_worker(
             syncs_trials.append(max(0, snap_after["cross_stream_syncs"] - snap_before["cross_stream_syncs"]))
             oom_total += snap_after["oom_events"]
 
-        if allocator_name in ("gpu_aware", "gpu_aware_predictive") and not gpu_aware.validate_invariants(0):
+        if allocator_name.startswith("gpu_aware") and not gpu_aware.validate_invariants(0):
             all_passed = False
 
         mean_ms = float(np.mean(wall_ms_trials))

@@ -4,7 +4,7 @@ import asyncio
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 
-from backend.api import allocators, analytics, experiments, gpu, reports, system, telemetry
+from backend.api import adaptive, allocators, analytics, experiments, gpu, reports, system, telemetry
 from backend.core.config import CORS_ORIGINS
 from backend.core.security import validate_experiment_id
 from backend.services.experiment_manager import experiment_manager
@@ -31,6 +31,7 @@ app.include_router(experiments.router)
 app.include_router(analytics.router)
 app.include_router(reports.router)
 app.include_router(telemetry.router)
+app.include_router(adaptive.router)
 
 
 @app.websocket("/ws/gpu")

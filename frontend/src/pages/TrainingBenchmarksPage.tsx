@@ -108,10 +108,9 @@ export const TrainingBenchmarksPage: React.FC = () => {
                   const sub = rows.filter((r) => String(r.model) === m);
                   return {
                     model: m,
-                    naive_cuda: Number(sub.find((x) => x.allocator === 'naive_cuda')?.samples_per_sec_mean ?? 0),
                     pytorch_native: Number(sub.find((x) => x.allocator === 'pytorch_native')?.samples_per_sec_mean ?? 0),
-                    gpu_aware: Number(sub.find((x) => x.allocator === 'gpu_aware')?.samples_per_sec_mean ?? 0),
-                    gpu_aware_predictive: Number(sub.find((x) => x.allocator === 'gpu_aware_predictive')?.samples_per_sec_mean ?? 0),
+                    gpu_aware_static: Number(sub.find((x) => x.allocator === 'gpu_aware_static')?.samples_per_sec_mean ?? 0),
+                    gpu_aware_adaptive: Number(sub.find((x) => x.allocator === 'gpu_aware_adaptive')?.samples_per_sec_mean ?? 0),
                   };
                 })}
               >
@@ -120,10 +119,9 @@ export const TrainingBenchmarksPage: React.FC = () => {
                 <YAxis tick={{ fontSize: 11 }} stroke="#64748b" />
                 <Tooltip />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
-                <Bar dataKey="naive_cuda" fill="#94a3b8" isAnimationActive={false} />
                 <Bar dataKey="pytorch_native" fill="#334155" isAnimationActive={false} />
-                <Bar dataKey="gpu_aware" fill="#2563eb" isAnimationActive={false} />
-                <Bar dataKey="gpu_aware_predictive" fill="#10b981" isAnimationActive={false} />
+                <Bar dataKey="gpu_aware_static" fill="#2563eb" isAnimationActive={false} />
+                <Bar dataKey="gpu_aware_adaptive" fill="#10b981" isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -138,10 +136,9 @@ export const TrainingBenchmarksPage: React.FC = () => {
                   const sub = rows.filter((r) => String(r.model) === m);
                   return {
                     model: m,
-                    naive_cuda: Number(sub.find((x) => x.allocator === 'naive_cuda')?.cuda_malloc_calls_mean ?? 0),
                     pytorch_native: Number(sub.find((x) => x.allocator === 'pytorch_native')?.cuda_malloc_calls_mean ?? 0),
-                    gpu_aware: Number(sub.find((x) => x.allocator === 'gpu_aware')?.cuda_malloc_calls_mean ?? 0),
-                    gpu_aware_predictive: Number(sub.find((x) => x.allocator === 'gpu_aware_predictive')?.cuda_malloc_calls_mean ?? 0),
+                    gpu_aware_static: Number(sub.find((x) => x.allocator === 'gpu_aware_static')?.cuda_malloc_calls_mean ?? 0),
+                    gpu_aware_adaptive: Number(sub.find((x) => x.allocator === 'gpu_aware_adaptive')?.cuda_malloc_calls_mean ?? 0),
                   };
                 })}
               >
@@ -150,10 +147,9 @@ export const TrainingBenchmarksPage: React.FC = () => {
                 <YAxis tick={{ fontSize: 11 }} stroke="#64748b" />
                 <Tooltip />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
-                <Bar dataKey="naive_cuda" fill="#94a3b8" isAnimationActive={false} />
                 <Bar dataKey="pytorch_native" fill="#334155" isAnimationActive={false} />
-                <Bar dataKey="gpu_aware" fill="#2563eb" isAnimationActive={false} />
-                <Bar dataKey="gpu_aware_predictive" fill="#10b981" isAnimationActive={false} />
+                <Bar dataKey="gpu_aware_static" fill="#2563eb" isAnimationActive={false} />
+                <Bar dataKey="gpu_aware_adaptive" fill="#10b981" isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
           </div>

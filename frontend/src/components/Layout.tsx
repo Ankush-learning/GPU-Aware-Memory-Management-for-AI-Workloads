@@ -7,6 +7,7 @@ import {
   GitCompare,
   History,
   Layers,
+  TrendingUp,
   Zap,
 } from 'lucide-react';
 
@@ -20,6 +21,7 @@ const NAV_ITEMS = [
   { to: '/', label: 'GPU Overview', icon: Cpu },
   { to: '/experiments', label: 'Experiment Lab', icon: FlaskConical },
   { to: '/visualizer', label: 'Memory Visualizer', icon: Layers },
+  { to: '/adaptive', label: 'Adaptive Prediction', icon: TrendingUp },
   { to: '/comparison', label: 'Allocator Comparison', icon: GitCompare },
   { to: '/training', label: 'Training Benchmarks', icon: Zap },
   { to: '/history', label: 'History & Reports', icon: History },
@@ -63,20 +65,16 @@ export const Layout: React.FC<LayoutProps> = ({ children, readinessLabel, gpuMod
         <div className="p-3 border-t border-slate-200 bg-white text-xs text-slate-600 space-y-1">
           <div className="font-medium text-slate-800">Allocators</div>
           <div className="flex items-center justify-between">
-            <span className="font-mono text-[11px]">naive_cuda</span>
-            <span className="text-slate-400">Baseline A</span>
-          </div>
-          <div className="flex items-center justify-between">
             <span className="font-mono text-[11px]">pytorch_native</span>
-            <span className="text-slate-400">Baseline B</span>
+            <span className="text-slate-400">Baseline</span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="font-mono text-[11px] text-blue-700 font-semibold">gpu_aware</span>
-            <span className="text-blue-600 font-medium">Proposed C</span>
+            <span className="font-mono text-[11px] text-blue-700 font-semibold">gpu_aware_static</span>
+            <span className="text-blue-600 font-medium">Static</span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="font-mono text-[11px] text-emerald-700 font-semibold">gpu_aware_predictive</span>
-            <span className="text-emerald-600 font-medium">Proposed D</span>
+            <span className="font-mono text-[11px] text-emerald-700 font-semibold">gpu_aware_adaptive</span>
+            <span className="text-emerald-600 font-medium">Adaptive</span>
           </div>
         </div>
       </aside>

@@ -25,18 +25,16 @@ plt.rcParams.update({
     "axes.spines.right": False,
 })
 
-ALLOC_ORDER = ["naive_cuda", "pytorch_native", "gpu_aware", "gpu_aware_predictive"]
+ALLOC_ORDER = ["pytorch_native", "gpu_aware_static", "gpu_aware_adaptive"]
 ALLOC_LABELS = {
-    "naive_cuda": "Baseline A: Naive CUDA",
-    "pytorch_native": "Baseline B: PyTorch Native",
-    "gpu_aware": "Proposed C: GPU-Aware",
-    "gpu_aware_predictive": "Proposed D: GPU-Aware Predictive",
+    "pytorch_native": "PyTorch Native (CUDACachingAllocator)",
+    "gpu_aware_static": "GPU-Aware Static Predictor",
+    "gpu_aware_adaptive": "GPU-Aware Adaptive Predictor (Online)",
 }
 ALLOC_COLORS = {
-    "naive_cuda": "#EF4444",
-    "pytorch_native": "#2563EB",
-    "gpu_aware": "#10B981",
-    "gpu_aware_predictive": "#0D9488",
+    "pytorch_native": "#334155",
+    "gpu_aware_static": "#2563EB",
+    "gpu_aware_adaptive": "#10B981",
 }
 
 MODEL_LABELS = {
@@ -148,7 +146,7 @@ def plot_03_peak_memory(rows: list[dict]) -> None:
     if len(models) == 1:
         axes = [axes]
     max_v = 0.0
-    short_alloc_labels = ["Naive\nCUDA", "PyTorch\nNative", "GPU-\nAware", "GPU-Aware\nPredictive"]
+    short_alloc_labels = ["PyTorch\nNative", "GPU-Aware\nStatic", "GPU-Aware\nAdaptive"]
     for ax, model in zip(axes, models):
         sub = [next(r for r in rows if r["allocator"] == a and r["model"] == model) for a in ALLOC_ORDER]
         alloc_mb = [float(r["peak_allocated_mb"]) for r in sub]
@@ -226,7 +224,7 @@ def plot_05_external_fragmentation(rows: list[dict]) -> None:
         "alternating_alloc_free": "Alternating\nFree",
         "long_running_sequence": "Long-Running\nSequence",
     }
-    pooled = ["pytorch_native", "gpu_aware", "gpu_aware_predictive"]
+    pooled = ["pytorch_native", "gpu_aware_static", "gpu_aware_adaptive"]
     x = np.arange(len(patterns))
     w = 0.25
 
@@ -297,7 +295,7 @@ def plot_06_cuda_allocation_frequency(reuse_rows: list[dict], train_rows: list[d
     ax2.set_ylim(5, 18000)
     ax2.legend(frameon=True, facecolor="white", fontsize=8.0)
 
-    fig.suptitle("CUDA Driver Allocation Frequency: Naive vs. PyTorch Native vs. GPU-Aware vs. Predictive", fontweight="bold", y=1.01)
+    fig.suptitle("CUDA Driver Allocation Frequency: PyTorch Native vs. Static vs. Adaptive", fontweight="bold", y=1.01)
     fig.tight_layout()
     fig.savefig(GRAPHS_DIR / "06_cuda_allocation_frequency.png", bbox_inches="tight")
     plt.close(fig)
@@ -346,6 +344,54 @@ def plot_07_throughput(conc_rows: list[dict], train_rows: list[dict]) -> None:
     plt.close(fig)
 
 
+def plot_08_adaptive_prediction() -> None:
+    import json
+
+    ckpt_path = PROCESSED_DIR / "adaptive_checkpoint.json"
+    bench_path = PROCESSED_DIR / "adaptive_benchmark.csv"
+    if not ckpt_path.is_file() or not bench_path.is_file():
+        return
+
+    ckpt = json.loads(ckpt_path.read_text(encoding="utf-8"))
+    hist = ckpt.get("summary", {}).get("prediction_history", [])
+    updates = [u for u in ckpt.get("summary", {}).get("update_history", []) if u.get("status") == "updated" and u.get("op_index")]
+    bench_rows = load_csv("adaptive_benchmark.csv")
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.6, 5.1))
+    if hist:
+        ops = [h["op_index"] for h in hist]
+        actual = [h["actual_mb"] for h in hist]
+        pred = [h["predicted_mb"] for h in hist]
+        ax1.plot(ops, actual, label="Actual Future Peak (MiB)", color="#2563EB", linewidth=1.8)
+        ax1.plot(ops, pred, label="Adaptive Predicted (MiB)", color="#10B981", linewidth=1.6, alpha=0.9)
+        visible_updates = [u for u in updates if ops[0] <= u["op_index"] <= ops[-1]]
+        for idx, u in enumerate(visible_updates):
+            ax1.axvline(u["op_index"], color="#F59E0B", linestyle="--", linewidth=1.0,
+                        label="Online Weight Update" if idx == 0 else None)
+    ax1.set_xlabel("Operation Index")
+    ax1.set_ylabel("Memory Demand (MiB)")
+    ax1.set_title(f"Online Prediction vs. Actual (v{ckpt.get('model_version', 1)}, MAE={ckpt.get('summary', {}).get('rolling_mae_mb', 0):.2f} MiB)")
+    ax1.legend(frameon=True, facecolor="white", fontsize=8.0)
+
+    x = np.arange(len(ALLOC_ORDER))
+    walls = [float(next((r["wall_ms_mean"] for r in bench_rows if r["allocator"] == a), 0.0)) for a in ALLOC_ORDER]
+    stds = [float(next((r["wall_ms_std"] for r in bench_rows if r["allocator"] == a), 0.0)) for a in ALLOC_ORDER]
+    colors = [ALLOC_COLORS[a] for a in ALLOC_ORDER]
+    bars = ax2.bar(x, walls, yerr=stds, capsize=4, width=0.52, color=colors)
+    for b, v, s in zip(bars, walls, stds):
+        ax2.text(b.get_x() + b.get_width() / 2, v + s + 10, f"{v:.1f} ms", ha="center", va="bottom", fontsize=8.2, fontweight="bold")
+    ax2.set_xticks(x)
+    ax2.set_xticklabels(["PyTorch\nNative", "GPU-Aware\nStatic", "GPU-Aware\nAdaptive"])
+    ax2.set_ylabel("Phase-Shifting Workload Wall Time (ms)")
+    ax2.set_title("Dynamic Multi-Phase Workload Execution Time")
+    ax2.set_ylim(0, max(walls + [1.0]) * 1.22)
+
+    fig.suptitle("Adaptive Online Ridge Regression: Prediction Tracking & Dynamic Workload Performance", fontweight="bold", y=1.01)
+    fig.tight_layout()
+    fig.savefig(GRAPHS_DIR / "08_adaptive_prediction.png", bbox_inches="tight")
+    plt.close(fig)
+
+
 def main() -> None:
     GRAPHS_DIR.mkdir(parents=True, exist_ok=True)
     exp1 = load_csv("exp1_allocation_overhead.csv")
@@ -361,8 +407,9 @@ def main() -> None:
     plot_05_external_fragmentation(exp2)
     plot_06_cuda_allocation_frequency(exp3, exp5)
     plot_07_throughput(exp4, exp5)
+    plot_08_adaptive_prediction()
 
-    print("Generated all 7 graphs in:", GRAPHS_DIR)
+    print("Generated all 8 graphs in:", GRAPHS_DIR)
 
 
 if __name__ == "__main__":

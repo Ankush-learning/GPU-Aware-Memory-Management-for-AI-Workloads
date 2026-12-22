@@ -106,6 +106,7 @@ typedef struct GpuAwarePredictorWeightsC {
     double reclaim_threshold_mb;
     double min_free_ratio_to_reclaim;
     uint32_t sample_interval_ops;
+    uint32_t model_version;
 } GpuAwarePredictorWeightsC;
 
 GPU_AWARE_API int gpu_aware_set_predictor_weights(const GpuAwarePredictorWeightsC* weights);

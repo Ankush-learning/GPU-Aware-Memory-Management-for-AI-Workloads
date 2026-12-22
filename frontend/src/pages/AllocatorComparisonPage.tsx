@@ -13,10 +13,9 @@ import { fetchComparison, fetchExperiments, fetchPredictiveAnalytics } from '../
 import type { ComparisonData, ExperimentSummary } from '../types/api';
 
 const COLORS = {
-  naive_cuda: '#94a3b8',
   pytorch_native: '#334155',
-  gpu_aware: '#2563eb',
-  gpu_aware_predictive: '#10b981',
+  gpu_aware_static: '#2563eb',
+  gpu_aware_adaptive: '#10b981',
 };
 
 function pivotByKey(
@@ -117,30 +116,25 @@ export const AllocatorComparisonPage: React.FC = () => {
       </div>
 
       {/* 4-Column Allocator Summary */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {[
           {
-            name: 'naive_cuda',
-            role: 'Baseline A — Direct cudaMalloc/cudaFree',
-            points: data.findings.naive_cuda_bottlenecks.slice(0, 3),
-          },
-          {
             name: 'pytorch_native',
-            role: 'Baseline B — PyTorch CUDACachingAllocator',
+            role: 'Baseline — PyTorch CUDACachingAllocator',
             points: data.findings.pytorch_native_advantages.slice(0, 3),
           },
           {
-            name: 'gpu_aware',
-            role: 'Proposed C — Custom 512 B Pool Allocator',
+            name: 'gpu_aware_static',
+            role: 'Static Predictor — Offline Fixed Ridge Weights',
             points: data.findings.gpu_aware_advantages.slice(0, 3),
           },
           {
-            name: 'gpu_aware_predictive',
-            role: 'Proposed D — Trace-Trained Predictive Allocator',
+            name: 'gpu_aware_adaptive',
+            role: 'Adaptive Predictor — Online Ridge Regression',
             points: [
-              'Predicts upcoming memory spikes (R² = 0.9855) in O(1) inside C++',
-              'Proactively reclaims idle segments (812 MiB) before spikes',
-              '29.8% faster than pytorch_native on bursty + ResNet-18',
+              'Updates weights periodically from C++ allocation traces',
+              'Horizon-delayed outcome pairing prevents data leakage',
+              'Automatic rollback safeguard restores stable weights on regression',
             ],
           },
         ].map((col) => (
@@ -319,10 +313,9 @@ export const AllocatorComparisonPage: React.FC = () => {
                   <YAxis tick={{ fontSize: 10 }} stroke="#64748b" />
                   <Tooltip />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
-                  <Bar dataKey="naive_cuda" name="naive_cuda" fill={COLORS.naive_cuda} isAnimationActive={false} />
                   <Bar dataKey="pytorch_native" name="pytorch_native" fill={COLORS.pytorch_native} isAnimationActive={false} />
-                  <Bar dataKey="gpu_aware" name="gpu_aware" fill={COLORS.gpu_aware} isAnimationActive={false} />
-                  <Bar dataKey="gpu_aware_predictive" name="gpu_aware_predictive" fill={COLORS.gpu_aware_predictive} isAnimationActive={false} />
+                  <Bar dataKey="gpu_aware_static" name="gpu_aware_static" fill={COLORS.gpu_aware_static} isAnimationActive={false} />
+                  <Bar dataKey="gpu_aware_adaptive" name="gpu_aware_adaptive" fill={COLORS.gpu_aware_adaptive} isAnimationActive={false} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

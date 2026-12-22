@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -19,11 +20,13 @@ struct PredictorWeights {
     double reclaim_threshold_mb = 256.0;
     double min_free_ratio_to_reclaim = 0.25;
     uint32_t sample_interval_ops = 1;
+    uint32_t model_version = 1;
 };
 
 struct TraceSample {
     uint64_t op_index = 0;
     uint64_t timestamp_ns = 0;
+    uint32_t model_version = 1;
     double alloc_mb = 0.0;
     double reserved_mb = 0.0;
     double free_mb = 0.0;
@@ -54,7 +57,7 @@ public:
         std::size_t requested_bytes
     );
 
-    void record_reclamation(std::size_t reclaimed_bytes);
+    void record_reclamation(std::size_t reclaimed_bytes, uint64_t latency_ns = 0);
 
     std::string export_trace_json(int device_id) const;
 
@@ -62,10 +65,18 @@ public:
     uint64_t preemptive_reclaims() const noexcept { return preemptive_reclaims_; }
     uint64_t bytes_reclaimed() const noexcept { return bytes_reclaimed_; }
     double last_predicted_mb() const noexcept { return last_predicted_mb_; }
+    uint32_t model_version() const noexcept { return model_version_.load(std::memory_order_acquire); }
+    uint64_t weight_updates() const noexcept { return weight_updates_; }
+    double reclaim_latency_ms_total() const noexcept {
+        return static_cast<double>(reclaim_latency_ns_total_) / 1e6;
+    }
 
 private:
     PredictorWeights weights_{};
     bool trace_enabled_ = false;
+    std::atomic<uint32_t> model_version_{1};
+    uint64_t weight_updates_ = 0;
+    uint64_t reclaim_latency_ns_total_ = 0;
 
     uint64_t op_count_ = 0;
     uint64_t window_start_ns_ = 0;

@@ -18,6 +18,7 @@ CATEGORY_FILES: dict[str, tuple[str, str]] = {
     "reuse": ("exp3_memory_reuse.csv", "exp3_reuse_raw.json"),
     "concurrent": ("exp4_concurrent_workloads.csv", "exp4_concurrent_raw.json"),
     "training": ("exp5_training_benchmark.csv", "exp5_training_raw.json"),
+    "adaptive": ("adaptive_benchmark.csv", "adaptive_benchmark_raw.json"),
 }
 
 
@@ -174,7 +175,7 @@ def compute_comparison_findings(
     speedups_vs_naive = []
     pytorch_faster_free = 0
     for sz, allocs in by_size.items():
-        ga = allocs.get("gpu_aware")
+        ga = allocs.get("gpu_aware_adaptive") or allocs.get("gpu_aware_static") or allocs.get("gpu_aware")
         pt = allocs.get("pytorch_native")
         nv = allocs.get("naive_cuda")
         if ga and nv and ga.get("mean_alloc_us"):
@@ -197,27 +198,29 @@ def compute_comparison_findings(
     for r in frag_rows:
         by_pat.setdefault(str(r.get("pattern")), {})[str(r.get("allocator"))] = r
     for pat, allocs in by_pat.items():
-        ga = allocs.get("gpu_aware")
+        ga_key = "gpu_aware_adaptive" if "gpu_aware_adaptive" in allocs else ("gpu_aware_static" if "gpu_aware_static" in allocs else "gpu_aware")
+        ga = allocs.get(ga_key)
         pt = allocs.get("pytorch_native")
         if ga and pt:
             ga_int = float(ga.get("internal_frag_pct", 0.0))
             pt_int = float(pt.get("internal_frag_pct", 0.0))
             if pt_int - ga_int > 0.5:
                 gpu_aware_wins.append(
-                    f"Pattern '{pat}': gpu_aware achieved {ga_int:.2f}% internal fragmentation vs {pt_int:.2f}% for pytorch_native."
+                    f"Pattern '{pat}': {ga_key} achieved {ga_int:.2f}% internal fragmentation vs {pt_int:.2f}% for pytorch_native."
                 )
             if float(pt.get("reserved_mb", 0)) < float(ga.get("reserved_mb", 0)):
                 pytorch_native_wins.append(
-                    f"Pattern '{pat}': pytorch_native reserved {pt['reserved_mb']} MiB vs {ga['reserved_mb']} MiB for gpu_aware."
+                    f"Pattern '{pat}': pytorch_native reserved {pt['reserved_mb']} MiB vs {ga['reserved_mb']} MiB for {ga_key}."
                 )
 
     # 3. Concurrent
     for s_count in sorted({r.get("num_streams") for r in conc_rows if r.get("num_streams") is not None}):
         sub = {r.get("allocator"): r for r in conc_rows if r.get("num_streams") == s_count}
-        ga, pt, nv = sub.get("gpu_aware"), sub.get("pytorch_native"), sub.get("naive_cuda")
+        ga_key = "gpu_aware_adaptive" if "gpu_aware_adaptive" in sub else ("gpu_aware_static" if "gpu_aware_static" in sub else "gpu_aware")
+        ga, pt, nv = sub.get(ga_key), sub.get("pytorch_native"), sub.get("naive_cuda")
         if ga and pt and float(ga.get("throughput_ops_s", 0)) > float(pt.get("throughput_ops_s", 0)):
             gpu_aware_wins.append(
-                f"{s_count}-stream concurrency: gpu_aware achieved {ga['throughput_ops_s']} ops/s vs {pt['throughput_ops_s']} ops/s for pytorch_native."
+                f"{s_count}-stream concurrency: {ga_key} achieved {ga['throughput_ops_s']} ops/s vs {pt['throughput_ops_s']} ops/s for pytorch_native."
             )
         if nv:
             naive_cuda_observations.append(
@@ -229,15 +232,16 @@ def compute_comparison_findings(
     for r in train_rows:
         by_model.setdefault(str(r.get("model")), {})[str(r.get("allocator"))] = r
     for model, allocs in by_model.items():
-        ga, pt, nv = allocs.get("gpu_aware"), allocs.get("pytorch_native"), allocs.get("naive_cuda")
+        ga_key = "gpu_aware_adaptive" if "gpu_aware_adaptive" in allocs else ("gpu_aware_static" if "gpu_aware_static" in allocs else "gpu_aware")
+        ga, pt, nv = allocs.get(ga_key), allocs.get("pytorch_native"), allocs.get("naive_cuda")
         if ga and pt:
             if float(ga.get("cuda_malloc_calls_mean", 0)) < float(pt.get("cuda_malloc_calls_mean", 0)):
                 gpu_aware_wins.append(
-                    f"Training ({model}): gpu_aware reduced cudaMalloc calls ({ga['cuda_malloc_calls_mean']} vs {pt['cuda_malloc_calls_mean']}) and peak reserved VRAM ({ga['peak_reserved_mb']} MiB vs {pt['peak_reserved_mb']} MiB)."
+                    f"Training ({model}): {ga_key} reduced cudaMalloc calls ({ga['cuda_malloc_calls_mean']} vs {pt['cuda_malloc_calls_mean']}) and peak reserved VRAM ({ga['peak_reserved_mb']} MiB vs {pt['peak_reserved_mb']} MiB)."
                 )
             if float(pt.get("mean_step_ms", 0)) <= float(ga.get("mean_step_ms", 0)):
                 pytorch_native_wins.append(
-                    f"Training ({model}): pytorch_native step time ({pt['mean_step_ms']} ms) matched or slightly edged out gpu_aware ({ga['mean_step_ms']} ms); fewer driver allocations do not automatically make GPU compute kernels faster once slabs are warmed."
+                    f"Training ({model}): pytorch_native step time ({pt['mean_step_ms']} ms) matched or slightly edged out {ga_key} ({ga['mean_step_ms']} ms); online/proactive reclamation trades extra driver calls for lower peak memory pressure."
                 )
         if nv and pt:
             naive_cuda_observations.append(

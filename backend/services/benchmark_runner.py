@@ -106,6 +106,15 @@ EXPERIMENT_CATALOG: dict[str, dict[str, Any]] = {
             {"name": "trials", "label": "Trials", "type": "int", "min": 1, "max": 5, "default": 3},
         ],
     },
+    ExperimentType.ADAPTIVE.value: {
+        "experiment_type": "adaptive",
+        "name": "Adaptive Online-Learning Predictor & Ablation",
+        "description": "Compares PyTorch Native, GPU-Aware Static Predictor, and GPU-Aware Adaptive Predictor (Online Ridge Regression) across phase-shifting workloads.",
+        "script": "benchmarks/adaptive_benchmark.py",
+        "parameters": [
+            {"name": "trials", "label": "Independent Trials", "type": "int", "min": 1, "max": 5, "default": 2},
+        ],
+    },
 }
 
 
@@ -146,6 +155,7 @@ def validate_and_build_command(
         ExperimentType.REUSE: BENCHMARKS_DIR / "reuse_benchmark.py",
         ExperimentType.CONCURRENT: BENCHMARKS_DIR / "concurrent_benchmark.py",
         ExperimentType.TRAINING: BENCHMARKS_DIR / "training_benchmark.py",
+        ExperimentType.ADAPTIVE: BENCHMARKS_DIR / "adaptive_benchmark.py",
     }
     script_path = script_map[experiment_type]
     if not script_path.is_file():
@@ -245,5 +255,12 @@ def validate_and_build_command(
             "warmup_steps": warmup_steps,
             "trials": trials,
         }
+
+    elif experiment_type == ExperimentType.ADAPTIVE:
+        trials = int(parameters.get("trials", 2))
+        if not (1 <= trials <= 5):
+            raise ValueError("trials (1..5) out of range")
+        cmd.extend(["--trials", str(trials)])
+        normalized = {"trials": trials}
 
     return cmd, normalized

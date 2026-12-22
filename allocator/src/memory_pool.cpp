@@ -316,9 +316,11 @@ void* DeviceMemoryPool::allocate(std::size_t requested_bytes, cudaStream_t strea
                 fm.total_reserved_bytes,
                 fm.total_free_bytes,
                 requested_bytes)) {
+            const uint64_t t_rec0 = steady_now_ns();
             const std::size_t reclaimed = reclaim_free_segments_locked();
+            const uint64_t t_rec1 = steady_now_ns();
             if (reclaimed > 0) {
-                predictor_.record_reclamation(reclaimed);
+                predictor_.record_reclamation(reclaimed, t_rec1 >= t_rec0 ? (t_rec1 - t_rec0) : 0);
             }
         }
     }
@@ -419,9 +421,11 @@ FreeStatus DeviceMemoryPool::deallocate(void* ptr, std::size_t size, cudaStream_
         if (fst == FreeStatus::kOk && (predictor_.weights().enabled || predictor_.trace_enabled())) {
             const FragmentationMetrics fm = block_manager_.fragmentation_metrics();
             if (predictor_.on_operation(steady_now_ns(), fm.total_allocated_bytes, fm.total_reserved_bytes, fm.total_free_bytes, 0)) {
+                const uint64_t t_rec0 = steady_now_ns();
                 const std::size_t reclaimed = reclaim_free_segments_locked();
+                const uint64_t t_rec1 = steady_now_ns();
                 if (reclaimed > 0) {
-                    predictor_.record_reclamation(reclaimed);
+                    predictor_.record_reclamation(reclaimed, t_rec1 >= t_rec0 ? (t_rec1 - t_rec0) : 0);
                 }
             }
         }
@@ -466,6 +470,16 @@ FreeStatus DeviceMemoryPool::deallocate(void* ptr, std::size_t size, cudaStream_
     }
 
     if (entry.events.empty()) {
+        if (!involved.empty() && rt.is_available()) {
+            // Safe fallback: if CUDA event creation/recording failed for cross-stream free,
+            // synchronize device before making the block reusable.
+            if (rt.device_synchronize() == kCudaSuccess) {
+                cross_stream_syncs_ += 1;
+            } else {
+                rt.get_last_error();
+                cuda_errors_ += 1;
+            }
+        }
         block_manager_.complete_deferred_free(ptr, /*make_stream_neutral=*/true);
     } else {
         pending_frees_.push_back(std::move(entry));

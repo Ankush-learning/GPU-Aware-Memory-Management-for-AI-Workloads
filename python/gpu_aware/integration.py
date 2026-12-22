@@ -31,6 +31,7 @@ class GpuAwarePredictorWeightsC(ctypes.Structure):
         ("reclaim_threshold_mb", ctypes.c_double),
         ("min_free_ratio_to_reclaim", ctypes.c_double),
         ("sample_interval_ops", ctypes.c_uint32),
+        ("model_version", ctypes.c_uint32),
     ]
 
 
@@ -416,6 +417,7 @@ def set_predictor_weights(weights: dict) -> None:
         reclaim_threshold_mb=float(weights.get("reclaim_threshold_mb", 256.0)),
         min_free_ratio_to_reclaim=float(weights.get("min_free_ratio_to_reclaim", 0.25)),
         sample_interval_ops=int(weights.get("sample_interval_ops", 1)),
+        model_version=int(weights.get("model_version", 1)),
     )
     if lib.gpu_aware_set_predictor_weights(ctypes.byref(c_w)) != 0:
         raise RuntimeError("Failed to set predictor weights")

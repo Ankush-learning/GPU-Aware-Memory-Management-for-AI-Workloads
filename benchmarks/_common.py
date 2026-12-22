@@ -24,11 +24,13 @@ if str(PYTHON_DIR) not in sys.path:
 import torch
 import gpu_aware
 
-ALLOCATORS = ["naive_cuda", "pytorch_native", "gpu_aware", "gpu_aware_predictive"]
+ALLOCATORS = ["pytorch_native", "gpu_aware_static", "gpu_aware_adaptive"]
+_ADAPTIVE_MONITOR = None
 
 
 def activate_allocator(name: str) -> None:
-    """Activate one of ['naive_cuda', 'pytorch_native', 'gpu_aware', 'gpu_aware_predictive'] before first CUDA op."""
+    """Activate one of ['pytorch_native', 'gpu_aware_static', 'gpu_aware_adaptive'] (or legacy aliases) before first CUDA op."""
+    global _ADAPTIVE_MONITOR
     if not torch.cuda.is_available():
         raise RuntimeError("CUDA is not available for benchmarking.")
     if name == "naive_cuda":
@@ -37,17 +39,40 @@ def activate_allocator(name: str) -> None:
         pass
     elif name == "gpu_aware":
         gpu_aware.use_gpu_aware_allocator()
-    elif name == "gpu_aware_predictive":
+    elif name in ("gpu_aware_static", "gpu_aware_predictive"):
         gpu_aware.use_gpu_aware_allocator()
         weights_path = PROCESSED_DIR / "predictor_weights.json"
         if weights_path.is_file():
             gpu_aware.set_predictor_weights(json.loads(weights_path.read_text(encoding="utf-8")))
+    elif name == "gpu_aware_adaptive":
+        gpu_aware.use_gpu_aware_allocator()
+        weights_path = PROCESSED_DIR / "predictor_weights.json"
+        init_w = json.loads(weights_path.read_text(encoding="utf-8")) if weights_path.is_file() else None
+        predictor = gpu_aware.OnlineRidgePredictor(
+            initial_weights=init_w,
+            horizon_ops=12,
+            update_interval_samples=24,
+        )
+        _ADAPTIVE_MONITOR = gpu_aware.AdaptivePredictorMonitor(predictor, device=0, poll_interval_s=0.05)
+        _ADAPTIVE_MONITOR.start()
     else:
         raise ValueError(f"Unknown allocator: {name!r}")
 
 
+def finalize_adaptive_monitor(save_path: Optional[Path] = None) -> Optional[dict]:
+    """Stop the adaptive online monitor if active, optionally saving its checkpoint/history."""
+    global _ADAPTIVE_MONITOR
+    if _ADAPTIVE_MONITOR is None:
+        return None
+    summary = _ADAPTIVE_MONITOR.stop(flush=True)
+    if save_path is not None:
+        _ADAPTIVE_MONITOR.predictor.save_checkpoint(save_path)
+    _ADAPTIVE_MONITOR = None
+    return summary
+
+
 def empty_allocator_cache(name: str, device: int = 0) -> None:
-    if name in ("gpu_aware", "gpu_aware_predictive"):
+    if name in ("gpu_aware", "gpu_aware_predictive", "gpu_aware_static", "gpu_aware_adaptive"):
         gpu_aware.empty_cache(device)
     elif name == "pytorch_native":
         torch.cuda.empty_cache()
@@ -56,7 +81,7 @@ def empty_allocator_cache(name: str, device: int = 0) -> None:
 
 
 def reset_allocator_counters(name: str, device: int = 0) -> None:
-    if name in ("gpu_aware", "gpu_aware_predictive"):
+    if name in ("gpu_aware", "gpu_aware_predictive", "gpu_aware_static", "gpu_aware_adaptive"):
         gpu_aware.reset_stats(device)
     elif name == "pytorch_native":
         torch.cuda.reset_peak_memory_stats(device)
@@ -74,7 +99,7 @@ def collect_memory_snapshot(
     """Collect a standardized memory & fragmentation metrics dictionary for any allocator."""
     phys_free, phys_total = torch.cuda.mem_get_info(device)
 
-    if name in ("gpu_aware", "gpu_aware_predictive"):
+    if name in ("gpu_aware", "gpu_aware_predictive", "gpu_aware_static", "gpu_aware_adaptive"):
         st = gpu_aware.get_stats(device)
         return {
             "allocator": name,

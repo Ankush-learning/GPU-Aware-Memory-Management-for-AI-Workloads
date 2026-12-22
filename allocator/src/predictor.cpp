@@ -1,16 +1,29 @@
 #include "predictor.h"
 
 #include <algorithm>
+#include <cmath>
 #include <iomanip>
 #include <sstream>
 
 namespace gpu_aware {
 
 void PredictorEngine::set_weights(const PredictorWeights& w) noexcept {
+    // Reject non-finite weights to keep allocation fast path numerically safe.
+    if (!std::isfinite(w.bias) || !std::isfinite(w.w_alloc_mb) ||
+        !std::isfinite(w.w_delta_alloc_mb) || !std::isfinite(w.w_alloc_rate_kops) ||
+        !std::isfinite(w.w_mean_req_mb) || !std::isfinite(w.w_free_ratio) ||
+        !std::isfinite(w.reclaim_threshold_mb) || !std::isfinite(w.min_free_ratio_to_reclaim)) {
+        return;
+    }
     weights_ = w;
     if (weights_.sample_interval_ops == 0) {
         weights_.sample_interval_ops = 1;
     }
+    if (weights_.model_version == 0) {
+        weights_.model_version = 1;
+    }
+    model_version_.store(weights_.model_version, std::memory_order_release);
+    weight_updates_ += 1;
 }
 
 void PredictorEngine::reset() {
@@ -24,6 +37,7 @@ void PredictorEngine::reset() {
     preemptive_reclaims_ = 0;
     bytes_reclaimed_ = 0;
     last_predicted_mb_ = 0.0;
+    reclaim_latency_ns_total_ = 0;
     trace_.clear();
 }
 
@@ -90,6 +104,7 @@ bool PredictorEngine::on_operation(
         TraceSample s;
         s.op_index = op_count_;
         s.timestamp_ns = timestamp_ns;
+        s.model_version = model_version_.load(std::memory_order_relaxed);
         s.alloc_mb = alloc_mb;
         s.reserved_mb = reserved_mb;
         s.free_mb = free_mb;
@@ -108,7 +123,8 @@ bool PredictorEngine::on_operation(
     return should_reclaim;
 }
 
-void PredictorEngine::record_reclamation(std::size_t reclaimed_bytes) {
+void PredictorEngine::record_reclamation(std::size_t reclaimed_bytes, uint64_t latency_ns) {
+    reclaim_latency_ns_total_ += latency_ns;
     if (reclaimed_bytes == 0) return;
     preemptive_reclaims_ += 1;
     bytes_reclaimed_ += static_cast<uint64_t>(reclaimed_bytes);
@@ -123,9 +139,12 @@ std::string PredictorEngine::export_trace_json(int device_id) const {
     os << "{";
     os << "\"device_id\":" << device_id << ",";
     os << "\"predictor_enabled\":" << (weights_.enabled ? "true" : "false") << ",";
+    os << "\"model_version\":" << model_version_.load(std::memory_order_relaxed) << ",";
+    os << "\"weight_updates\":" << weight_updates_ << ",";
     os << "\"predictions_made\":" << predictions_made_ << ",";
     os << "\"preemptive_reclaims\":" << preemptive_reclaims_ << ",";
     os << "\"bytes_reclaimed\":" << bytes_reclaimed_ << ",";
+    os << "\"reclaim_latency_ms_total\":" << (static_cast<double>(reclaim_latency_ns_total_) / 1e6) << ",";
     os << "\"last_predicted_mb\":" << last_predicted_mb_ << ",";
     os << "\"samples\":[";
     for (std::size_t i = 0; i < trace_.size(); ++i) {
@@ -133,6 +152,7 @@ std::string PredictorEngine::export_trace_json(int device_id) const {
         if (i > 0) os << ",";
         os << "{\"op_index\":" << s.op_index
            << ",\"timestamp_ns\":" << s.timestamp_ns
+           << ",\"model_version\":" << s.model_version
            << ",\"alloc_mb\":" << s.alloc_mb
            << ",\"reserved_mb\":" << s.reserved_mb
            << ",\"free_mb\":" << s.free_mb

@@ -8,6 +8,7 @@ import { MemoryVisualizerPage } from './pages/MemoryVisualizerPage';
 import { AllocatorComparisonPage } from './pages/AllocatorComparisonPage';
 import { TrainingBenchmarksPage } from './pages/TrainingBenchmarksPage';
 import { HistoryReportsPage } from './pages/HistoryReportsPage';
+import { AdaptivePredictionPage } from './pages/AdaptivePredictionPage';
 
 export function App() {
   const [readinessLabel, setReadinessLabel] = useState<string | undefined>(undefined);
@@ -42,6 +43,7 @@ export function App() {
           <Route path="/" element={<GpuOverviewPage />} />
           <Route path="/experiments" element={<ExperimentLabPage />} />
           <Route path="/visualizer" element={<MemoryVisualizerPage />} />
+          <Route path="/adaptive" element={<AdaptivePredictionPage />} />
           <Route path="/comparison" element={<AllocatorComparisonPage />} />
           <Route path="/training" element={<TrainingBenchmarksPage />} />
           <Route path="/history" element={<HistoryReportsPage />} />

@@ -1,84 +1,4 @@
 {
-  "naive_cuda": {
-    "allocator": "naive_cuda",
-    "rows": [
-      {
-        "allocator": "naive_cuda",
-        "pattern": "repeated_small",
-        "reserved_mb": 1.744,
-        "allocated_mb": 1.744,
-        "free_mb": 0.0,
-        "largest_free_mb": 0.0,
-        "free_blocks": 0,
-        "allocated_blocks": 60,
-        "internal_frag_bytes": 0,
-        "internal_frag_pct": 0.0,
-        "external_frag_pct": 0.0,
-        "pool_utilization_pct": 100.0,
-        "cuda_malloc_calls": 120
-      },
-      {
-        "allocator": "naive_cuda",
-        "pattern": "mixed_small_large",
-        "reserved_mb": 21.484,
-        "allocated_mb": 21.484,
-        "free_mb": 0.0,
-        "largest_free_mb": 0.0,
-        "free_blocks": 0,
-        "allocated_blocks": 34,
-        "internal_frag_bytes": 0,
-        "internal_frag_pct": 0.0,
-        "external_frag_pct": 0.0,
-        "pool_utilization_pct": 100.0,
-        "cuda_malloc_calls": 58
-      },
-      {
-        "allocator": "naive_cuda",
-        "pattern": "random_sizes",
-        "reserved_mb": 188.823,
-        "allocated_mb": 188.823,
-        "free_mb": 0.0,
-        "largest_free_mb": 0.0,
-        "free_blocks": 0,
-        "allocated_blocks": 70,
-        "internal_frag_bytes": 0,
-        "internal_frag_pct": 0.0,
-        "external_frag_pct": 0.0,
-        "pool_utilization_pct": 100.0,
-        "cuda_malloc_calls": 115
-      },
-      {
-        "allocator": "naive_cuda",
-        "pattern": "alternating_alloc_free",
-        "reserved_mb": 64.0,
-        "allocated_mb": 64.0,
-        "free_mb": 0.0,
-        "largest_free_mb": 0.0,
-        "free_blocks": 0,
-        "allocated_blocks": 32,
-        "internal_frag_bytes": 0,
-        "internal_frag_pct": 0.0,
-        "external_frag_pct": 0.0,
-        "pool_utilization_pct": 100.0,
-        "cuda_malloc_calls": 64
-      },
-      {
-        "allocator": "naive_cuda",
-        "pattern": "long_running_sequence",
-        "reserved_mb": 40.327,
-        "allocated_mb": 40.327,
-        "free_mb": 0.0,
-        "largest_free_mb": 0.0,
-        "free_blocks": 0,
-        "allocated_blocks": 42,
-        "internal_frag_bytes": 0,
-        "internal_frag_pct": 0.0,
-        "external_frag_pct": 0.0,
-        "pool_utilization_pct": 100.0,
-        "cuda_malloc_calls": 201
-      }
-    ]
-  },
   "pytorch_native": {
     "allocator": "pytorch_native",
     "rows": [
@@ -159,11 +79,11 @@
       }
     ]
   },
-  "gpu_aware": {
-    "allocator": "gpu_aware",
+  "gpu_aware_static": {
+    "allocator": "gpu_aware_static",
     "rows": [
       {
-        "allocator": "gpu_aware",
+        "allocator": "gpu_aware_static",
         "pattern": "repeated_small",
         "reserved_mb": 4.0,
         "allocated_mb": 1.758,
@@ -178,7 +98,7 @@
         "cuda_malloc_calls": 2
       },
       {
-        "allocator": "gpu_aware",
+        "allocator": "gpu_aware_static",
         "pattern": "mixed_small_large",
         "reserved_mb": 162.0,
         "allocated_mb": 21.484,
@@ -193,7 +113,7 @@
         "cuda_malloc_calls": 9
       },
       {
-        "allocator": "gpu_aware",
+        "allocator": "gpu_aware_static",
         "pattern": "random_sizes",
         "reserved_mb": 322.0,
         "allocated_mb": 188.842,
@@ -208,7 +128,7 @@
         "cuda_malloc_calls": 17
       },
       {
-        "allocator": "gpu_aware",
+        "allocator": "gpu_aware_static",
         "pattern": "alternating_alloc_free",
         "reserved_mb": 140.0,
         "allocated_mb": 64.0,
@@ -223,7 +143,7 @@
         "cuda_malloc_calls": 7
       },
       {
-        "allocator": "gpu_aware",
+        "allocator": "gpu_aware_static",
         "pattern": "long_running_sequence",
         "reserved_mb": 102.0,
         "allocated_mb": 40.336,
@@ -239,11 +159,11 @@
       }
     ]
   },
-  "gpu_aware_predictive": {
-    "allocator": "gpu_aware_predictive",
+  "gpu_aware_adaptive": {
+    "allocator": "gpu_aware_adaptive",
     "rows": [
       {
-        "allocator": "gpu_aware_predictive",
+        "allocator": "gpu_aware_adaptive",
         "pattern": "repeated_small",
         "reserved_mb": 4.0,
         "allocated_mb": 1.758,
@@ -258,7 +178,7 @@
         "cuda_malloc_calls": 2
       },
       {
-        "allocator": "gpu_aware_predictive",
+        "allocator": "gpu_aware_adaptive",
         "pattern": "mixed_small_large",
         "reserved_mb": 162.0,
         "allocated_mb": 21.484,
@@ -273,7 +193,7 @@
         "cuda_malloc_calls": 9
       },
       {
-        "allocator": "gpu_aware_predictive",
+        "allocator": "gpu_aware_adaptive",
         "pattern": "random_sizes",
         "reserved_mb": 322.0,
         "allocated_mb": 188.842,
@@ -288,7 +208,7 @@
         "cuda_malloc_calls": 17
       },
       {
-        "allocator": "gpu_aware_predictive",
+        "allocator": "gpu_aware_adaptive",
         "pattern": "alternating_alloc_free",
         "reserved_mb": 140.0,
         "allocated_mb": 64.0,
@@ -303,7 +223,7 @@
         "cuda_malloc_calls": 7
       },
       {
-        "allocator": "gpu_aware_predictive",
+        "allocator": "gpu_aware_adaptive",
         "pattern": "long_running_sequence",
         "reserved_mb": 102.0,
         "allocated_mb": 40.336,

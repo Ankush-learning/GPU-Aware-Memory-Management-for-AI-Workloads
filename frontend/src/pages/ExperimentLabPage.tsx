@@ -16,7 +16,7 @@ import type {
 } from '../types/api';
 import { StatusBadge } from '../components/StatusBadge';
 
-const ALL_ALLOCATORS: AllocatorName[] = ['naive_cuda', 'pytorch_native', 'gpu_aware', 'gpu_aware_predictive'];
+const ALL_ALLOCATORS: AllocatorName[] = ['pytorch_native', 'gpu_aware_static', 'gpu_aware_adaptive'];
 
 export const ExperimentLabPage: React.FC = () => {
   const [catalog, setCatalog] = useState<ExperimentCatalogItem[]>([]);

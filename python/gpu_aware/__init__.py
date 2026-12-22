@@ -1,5 +1,6 @@
 """GPU-Aware Custom PyTorch CUDA Memory Management Framework."""
 
+from .adaptive_predictor import AdaptivePredictorMonitor, OnlineRidgePredictor
 from .config import AllocatorConfig
 from .integration import (
     GpuAwareMemPool,
@@ -30,6 +31,8 @@ __all__ = [
     "AllocatorStats",
     "NaiveAllocatorStats",
     "GpuAwareMemPool",
+    "OnlineRidgePredictor",
+    "AdaptivePredictorMonitor",
     "use_gpu_aware_allocator",
     "use_naive_cuda_allocator",
     "active_allocator_mode",

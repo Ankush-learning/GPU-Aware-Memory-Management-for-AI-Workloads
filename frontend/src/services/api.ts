@@ -71,6 +71,12 @@ export const runLiveBlockProbe = async (pattern: string, usePredictive = true) =
   (await api.post('/api/telemetry/blocks/probe', { pattern, use_predictive: usePredictive })).data;
 export const fetchPredictiveAnalytics = async () => (await api.get('/api/analytics/predictive')).data;
 
+export const fetchAdaptiveStatus = async () => (await api.get('/api/adaptive/status')).data;
+export const fetchAdaptiveHistory = async () => (await api.get('/api/adaptive/history')).data;
+export const fetchAdaptiveUpdates = async () => (await api.get('/api/adaptive/updates')).data;
+export const runAdaptiveBenchmark = async (): Promise<ExperimentSummary> =>
+  (await api.post('/api/adaptive/benchmark')).data;
+
 export function wsUrl(path: string): string {
   const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   return `${proto}//${window.location.host}${path}`;
