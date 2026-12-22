@@ -74,6 +74,10 @@ export const Layout: React.FC<LayoutProps> = ({ children, readinessLabel, gpuMod
             <span className="font-mono text-[11px] text-blue-700 font-semibold">gpu_aware</span>
             <span className="text-blue-600 font-medium">Proposed C</span>
           </div>
+          <div className="flex items-center justify-between">
+            <span className="font-mono text-[11px] text-emerald-700 font-semibold">gpu_aware_predictive</span>
+            <span className="text-emerald-600 font-medium">Proposed D</span>
+          </div>
         </div>
       </aside>
 

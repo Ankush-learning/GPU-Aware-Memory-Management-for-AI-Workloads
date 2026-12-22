@@ -173,7 +173,7 @@ class ExperimentManager:
                 status_code=400,
                 detail="CUDA runtime is not available on this host. Cannot execute GPU benchmarks.",
             )
-        needs_dll = any(a in ("naive_cuda", "gpu_aware") for a in req.allocators)
+        needs_dll = any(a in ("naive_cuda", "gpu_aware", "gpu_aware_predictive") for a in req.allocators)
         if needs_dll and not env_info.allocator_dll_available:
             raise HTTPException(
                 status_code=400,

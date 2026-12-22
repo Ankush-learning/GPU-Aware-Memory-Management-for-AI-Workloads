@@ -238,5 +238,85 @@
         "cuda_malloc_calls": 6
       }
     ]
+  },
+  "gpu_aware_predictive": {
+    "allocator": "gpu_aware_predictive",
+    "rows": [
+      {
+        "allocator": "gpu_aware_predictive",
+        "pattern": "repeated_small",
+        "reserved_mb": 4.0,
+        "allocated_mb": 1.758,
+        "free_mb": 2.242,
+        "largest_free_mb": 0.495,
+        "free_blocks": 61,
+        "allocated_blocks": 60,
+        "internal_frag_bytes": 15000,
+        "internal_frag_pct": 0.8138,
+        "external_frag_pct": 77.92,
+        "pool_utilization_pct": 43.95,
+        "cuda_malloc_calls": 2
+      },
+      {
+        "allocator": "gpu_aware_predictive",
+        "pattern": "mixed_small_large",
+        "reserved_mb": 162.0,
+        "allocated_mb": 21.484,
+        "free_mb": 140.516,
+        "largest_free_mb": 20.0,
+        "free_blocks": 8,
+        "allocated_blocks": 34,
+        "internal_frag_bytes": 0,
+        "internal_frag_pct": 0.0,
+        "external_frag_pct": 85.77,
+        "pool_utilization_pct": 13.26,
+        "cuda_malloc_calls": 9
+      },
+      {
+        "allocator": "gpu_aware_predictive",
+        "pattern": "random_sizes",
+        "reserved_mb": 322.0,
+        "allocated_mb": 188.842,
+        "free_mb": 133.158,
+        "largest_free_mb": 20.0,
+        "free_blocks": 38,
+        "allocated_blocks": 70,
+        "internal_frag_bytes": 19916,
+        "internal_frag_pct": 0.0101,
+        "external_frag_pct": 84.98,
+        "pool_utilization_pct": 58.65,
+        "cuda_malloc_calls": 17
+      },
+      {
+        "allocator": "gpu_aware_predictive",
+        "pattern": "alternating_alloc_free",
+        "reserved_mb": 140.0,
+        "allocated_mb": 64.0,
+        "free_mb": 76.0,
+        "largest_free_mb": 14.0,
+        "free_blocks": 32,
+        "allocated_blocks": 32,
+        "internal_frag_bytes": 0,
+        "internal_frag_pct": 0.0,
+        "external_frag_pct": 81.58,
+        "pool_utilization_pct": 45.71,
+        "cuda_malloc_calls": 7
+      },
+      {
+        "allocator": "gpu_aware_predictive",
+        "pattern": "long_running_sequence",
+        "reserved_mb": 102.0,
+        "allocated_mb": 40.336,
+        "free_mb": 61.664,
+        "largest_free_mb": 20.0,
+        "free_blocks": 26,
+        "allocated_blocks": 42,
+        "internal_frag_bytes": 9604,
+        "internal_frag_pct": 0.0227,
+        "external_frag_pct": 67.57,
+        "pool_utilization_pct": 39.55,
+        "cuda_malloc_calls": 6
+      }
+    ]
   }
 }

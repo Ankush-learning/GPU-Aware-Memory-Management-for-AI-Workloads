@@ -1,4 +1,4 @@
-export type AllocatorName = 'naive_cuda' | 'pytorch_native' | 'gpu_aware';
+export type AllocatorName = 'naive_cuda' | 'pytorch_native' | 'gpu_aware' | 'gpu_aware_predictive';
 export type ExperimentType = 'allocation' | 'fragmentation' | 'reuse' | 'concurrent' | 'training';
 export type ExperimentStatus = 'Queued' | 'Running' | 'Completed' | 'Failed' | 'Cancelled';
 

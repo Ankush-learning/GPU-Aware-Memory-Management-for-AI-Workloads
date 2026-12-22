@@ -403,6 +403,17 @@ def list_allocators_status() -> list[AllocatorStatusResponse]:
                 "PyTorch 2.6.0 CUDAPluggableAllocator requires explicit gpu_aware.record_stream(tensor, stream) for cross-stream handoff",
             ],
         ),
+        AllocatorStatusResponse(
+            name="gpu_aware_predictive",
+            display_name="GPU-Aware Predictive Allocator",
+            available=cuda_avail and dll_avail,
+            library_path=dll_path,
+            description="Proposed D: Trace-trained peak-demand predictive allocator on top of gpu_aware that proactively reclaims idle segments before predicted memory spikes.",
+            requires_compiled_dll=True,
+            limitations=[
+                "Requires multi-run trace calibration (predictor_weights.json) for target workload thresholds",
+            ],
+        ),
     ]
 
 

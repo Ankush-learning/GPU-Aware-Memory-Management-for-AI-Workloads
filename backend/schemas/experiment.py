@@ -21,13 +21,13 @@ class ExperimentStatus(str, Enum):
     CANCELLED = "Cancelled"
 
 
-AllocatorName = Literal["naive_cuda", "pytorch_native", "gpu_aware"]
+AllocatorName = Literal["naive_cuda", "pytorch_native", "gpu_aware", "gpu_aware_predictive"]
 
 
 class ExperimentRunRequest(BaseModel):
     experiment_type: ExperimentType
     allocators: list[AllocatorName] = Field(
-        default_factory=lambda: ["naive_cuda", "pytorch_native", "gpu_aware"],
+        default_factory=lambda: ["naive_cuda", "pytorch_native", "gpu_aware", "gpu_aware_predictive"],
         min_length=1,
     )
     parameters: dict[str, Any] = Field(default_factory=dict)

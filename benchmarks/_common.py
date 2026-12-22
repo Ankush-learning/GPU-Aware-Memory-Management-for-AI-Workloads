@@ -24,7 +24,7 @@ if str(PYTHON_DIR) not in sys.path:
 import torch
 import gpu_aware
 
-ALLOCATORS = ["naive_cuda", "pytorch_native", "gpu_aware"]
+ALLOCATORS = ["naive_cuda", "pytorch_native", "gpu_aware", "gpu_aware_predictive"]
 
 
 def activate_allocator(name: str) -> None:

@@ -14,7 +14,7 @@ RESULTS_PROCESSED_DIR: Path = RESULTS_DIR / "processed"
 RESULTS_GRAPHS_DIR: Path = RESULTS_DIR / "graphs"
 RESULTS_DASHBOARD_DIR: Path = RESULTS_DIR / "dashboard"
 
-ALLOWED_ALLOCATORS: tuple[str, ...] = ("naive_cuda", "pytorch_native", "gpu_aware")
+ALLOWED_ALLOCATORS: tuple[str, ...] = ("naive_cuda", "pytorch_native", "gpu_aware", "gpu_aware_predictive")
 
 CORS_ORIGINS: list[str] = [
     origin.strip()

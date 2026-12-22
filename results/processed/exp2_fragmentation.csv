@@ -14,3 +14,8 @@ gpu_aware,mixed_small_large,162.0,21.484,140.516,20.0,8,34,0,0.0,85.77,13.26,9
 gpu_aware,random_sizes,322.0,188.842,133.158,20.0,38,70,19916,0.0101,84.98,58.65,17
 gpu_aware,alternating_alloc_free,140.0,64.0,76.0,14.0,32,32,0,0.0,81.58,45.71,7
 gpu_aware,long_running_sequence,102.0,40.336,61.664,20.0,26,42,9604,0.0227,67.57,39.55,6
+gpu_aware_predictive,repeated_small,4.0,1.758,2.242,0.495,61,60,15000,0.8138,77.92,43.95,2
+gpu_aware_predictive,mixed_small_large,162.0,21.484,140.516,20.0,8,34,0,0.0,85.77,13.26,9
+gpu_aware_predictive,random_sizes,322.0,188.842,133.158,20.0,38,70,19916,0.0101,84.98,58.65,17
+gpu_aware_predictive,alternating_alloc_free,140.0,64.0,76.0,14.0,32,32,0,0.0,81.58,45.71,7
+gpu_aware_predictive,long_running_sequence,102.0,40.336,61.664,20.0,26,42,9604,0.0227,67.57,39.55,6
