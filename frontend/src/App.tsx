@@ -14,14 +14,25 @@ export function App() {
   const [gpuModel, setGpuModel] = useState<string | null | undefined>(undefined);
 
   useEffect(() => {
-    fetchEnvironment()
-      .then((env) => {
-        setReadinessLabel(env.readiness.status_label);
-        setGpuModel(env.gpu_model);
-      })
-      .catch(() => {
-        setReadinessLabel('Backend Offline');
-      });
+    let active = true;
+    const loadEnv = () => {
+      fetchEnvironment()
+        .then((env) => {
+          if (!active) return;
+          setReadinessLabel(env.readiness.status_label);
+          setGpuModel(env.gpu_model);
+        })
+        .catch(() => {
+          if (!active) return;
+          setReadinessLabel('Backend Offline');
+          setGpuModel(null);
+          setTimeout(loadEnv, 3000);
+        });
+    };
+    loadEnv();
+    return () => {
+      active = false;
+    };
   }, []);
 
   return (

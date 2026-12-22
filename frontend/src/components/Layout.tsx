@@ -84,7 +84,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, readinessLabel, gpuMod
           <div className="flex items-center gap-3 text-sm">
             <Activity className="w-4 h-4 text-blue-600" />
             <span className="font-medium text-slate-800">
-              {gpuModel ?? 'GPU Hardware: Unavailable'}
+              {gpuModel === undefined ? 'Detecting GPU...' : (gpuModel ?? 'GPU Hardware: Unavailable')}
             </span>
           </div>
           <div className="flex items-center gap-3 text-xs">

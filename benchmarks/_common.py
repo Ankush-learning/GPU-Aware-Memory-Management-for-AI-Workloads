@@ -28,7 +28,7 @@ ALLOCATORS = ["naive_cuda", "pytorch_native", "gpu_aware"]
 
 
 def activate_allocator(name: str) -> None:
-    """Activate one of ['naive_cuda', 'pytorch_native', 'gpu_aware'] before first CUDA op."""
+    """Activate one of ['naive_cuda', 'pytorch_native', 'gpu_aware', 'gpu_aware_predictive'] before first CUDA op."""
     if not torch.cuda.is_available():
         raise RuntimeError("CUDA is not available for benchmarking.")
     if name == "naive_cuda":
@@ -37,12 +37,17 @@ def activate_allocator(name: str) -> None:
         pass
     elif name == "gpu_aware":
         gpu_aware.use_gpu_aware_allocator()
+    elif name == "gpu_aware_predictive":
+        gpu_aware.use_gpu_aware_allocator()
+        weights_path = PROCESSED_DIR / "predictor_weights.json"
+        if weights_path.is_file():
+            gpu_aware.set_predictor_weights(json.loads(weights_path.read_text(encoding="utf-8")))
     else:
         raise ValueError(f"Unknown allocator: {name!r}")
 
 
 def empty_allocator_cache(name: str, device: int = 0) -> None:
-    if name == "gpu_aware":
+    if name in ("gpu_aware", "gpu_aware_predictive"):
         gpu_aware.empty_cache(device)
     elif name == "pytorch_native":
         torch.cuda.empty_cache()
@@ -51,7 +56,7 @@ def empty_allocator_cache(name: str, device: int = 0) -> None:
 
 
 def reset_allocator_counters(name: str, device: int = 0) -> None:
-    if name == "gpu_aware":
+    if name in ("gpu_aware", "gpu_aware_predictive"):
         gpu_aware.reset_stats(device)
     elif name == "pytorch_native":
         torch.cuda.reset_peak_memory_stats(device)
@@ -69,7 +74,7 @@ def collect_memory_snapshot(
     """Collect a standardized memory & fragmentation metrics dictionary for any allocator."""
     phys_free, phys_total = torch.cuda.mem_get_info(device)
 
-    if name == "gpu_aware":
+    if name in ("gpu_aware", "gpu_aware_predictive"):
         st = gpu_aware.get_stats(device)
         return {
             "allocator": name,

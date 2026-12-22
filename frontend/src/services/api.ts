@@ -69,6 +69,7 @@ export const fetchGraphList = async (): Promise<string[]> =>
 export const fetchLiveBlocks = async () => (await api.get('/api/telemetry/blocks')).data;
 export const runLiveBlockProbe = async (pattern: string, usePredictive = true) =>
   (await api.post('/api/telemetry/blocks/probe', { pattern, use_predictive: usePredictive })).data;
+export const fetchPredictiveAnalytics = async () => (await api.get('/api/analytics/predictive')).data;
 
 export function wsUrl(path: string): string {
   const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';

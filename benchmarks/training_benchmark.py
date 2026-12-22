@@ -238,7 +238,7 @@ def run_worker(
             gc.collect()
             empty_allocator_cache(allocator_name)
 
-        if allocator_name == "gpu_aware" and not gpu_aware.validate_invariants(0):
+        if allocator_name in ("gpu_aware", "gpu_aware_predictive") and not gpu_aware.validate_invariants(0):
             raise RuntimeError(f"Invariant check failed after training {m_name}")
 
         step_arr = np.asarray(all_step_ms, dtype=np.float64)

@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException, Query
 from backend.core.config import RESULTS_PROCESSED_DIR
 from backend.core.security import validate_experiment_id
 from backend.schemas.results import AnalyticsCategoryResponse, ComparisonResponse
-from backend.services.results_parser import compute_comparison_findings, load_category_analytics, parse_csv_file
+from backend.services.results_parser import compute_comparison_findings, load_category_analytics, parse_csv_file, parse_json_file
 
 router = APIRouter(prefix="/api/analytics", tags=["Analytics"])
 
@@ -63,6 +63,17 @@ def analytics_ablation() -> dict:
     return {
         "source_file": "results/processed/ablation_studies.csv",
         "rows": parse_csv_file(csv_path),
+    }
+
+
+@router.get("/predictive")
+def analytics_predictive() -> dict:
+    csv_path = RESULTS_PROCESSED_DIR / "predictive_benchmark.csv"
+    weights_path = RESULTS_PROCESSED_DIR / "predictor_weights.json"
+    return {
+        "source_file": "results/processed/predictive_benchmark.csv",
+        "rows": parse_csv_file(csv_path),
+        "weights": parse_json_file(weights_path),
     }
 
 
