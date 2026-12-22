@@ -113,6 +113,18 @@ Supports `resnet18`, `transformer`, **`resnet50`** (`BS=32`), **`transformer_lar
 | **Capuchin** (Peng et al., *ASPLOS 2020*) | Tensor eviction + activation recomputation | Extra forward FLOPs & PCIe traffic under pressure | Zero activation recomputation; reclaims only idle cached slabs |
 | **PyTorch `CUDACachingAllocator`** (Paszke et al., *NeurIPS 2019*) | Static slabs + reactive OOM-only free | `2.85%–3.93%` irregular internal frag; `930.57 ms` on bursty+ResNet-18 | `512 B` alignment (`0.01%–0.02%`) + proactive `653.30 ms` (`812 MiB` reclaimed) |
 
+### Benchmark Graphs (`results/graphs/`)
+
+Regenerated via `python scripts/generate_graphs.py` across all four allocators (`naive_cuda`, `pytorch_native`, `gpu_aware`, `gpu_aware_predictive`) and all three training models (`ResNet-50`, `Transformer-Large`, `ViT-B/16`):
+
+![Exp 1: Allocation & Deallocation Latency](results/graphs/01_allocation_latency.png)
+![Exp 5: Training Step Time](results/graphs/02_training_step_time.png)
+![Exp 5: Peak Memory Consumption](results/graphs/03_peak_memory_consumption.png)
+![Exp 2: Internal Fragmentation](results/graphs/04_internal_fragmentation.png)
+![Exp 2: External Fragmentation & Pool Footprint](results/graphs/05_external_fragmentation.png)
+![Exp 3 & 5: CUDA Driver Allocation Frequency](results/graphs/06_cuda_allocation_frequency.png)
+![Exp 4 & 5: Throughput Comparison](results/graphs/07_throughput_comparison.png)
+
 ---
 
 ## 5. Build, Test & Run the Web Platform
