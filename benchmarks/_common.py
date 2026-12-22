@@ -51,9 +51,11 @@ def activate_allocator(name: str) -> None:
         predictor = gpu_aware.OnlineRidgePredictor(
             initial_weights=init_w,
             horizon_ops=12,
-            update_interval_samples=24,
+            update_interval_samples=16,
+            reclaim_quantile=0.90,
+            min_free_ratio_to_reclaim=0.45,
         )
-        _ADAPTIVE_MONITOR = gpu_aware.AdaptivePredictorMonitor(predictor, device=0, poll_interval_s=0.05)
+        _ADAPTIVE_MONITOR = gpu_aware.AdaptivePredictorMonitor(predictor, device=0, poll_interval_s=0.25)
         _ADAPTIVE_MONITOR.start()
     else:
         raise ValueError(f"Unknown allocator: {name!r}")

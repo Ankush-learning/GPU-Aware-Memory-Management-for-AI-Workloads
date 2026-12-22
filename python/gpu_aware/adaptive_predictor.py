@@ -46,10 +46,10 @@ class OnlineRidgePredictor:
         horizon_ops: int = 12,
         l2_reg: float = 0.05,
         forgetting_factor: float = 0.992,
-        update_interval_samples: int = 24,
+        update_interval_samples: int = 16,
         max_buffer_size: int = 512,
-        reclaim_quantile: float = 0.70,
-        min_free_ratio_to_reclaim: float = 0.25,
+        reclaim_quantile: float = 0.90,
+        min_free_ratio_to_reclaim: float = 0.45,
         max_weight_norm: float = 5000.0,
         rollback_mae_ratio: float = 1.35,
     ) -> None:
@@ -154,7 +154,7 @@ class OnlineRidgePredictor:
             "w_free_ratio": round(float(scaled[4]), 6),
             "reclaim_threshold_mb": round(float(threshold_mb), 3),
             "min_free_ratio_to_reclaim": float(self.min_free_ratio_to_reclaim),
-            "sample_interval_ops": 1,
+            "sample_interval_ops": 16,
             "model_version": int(version),
         }
 
@@ -318,7 +318,7 @@ class OnlineRidgePredictor:
 
         recent_targets = [y for _, y in self._obs_buffer]
         if len(recent_targets) >= 8:
-            target_thresh = float(np.quantile(recent_targets, self.reclaim_quantile))
+            target_thresh = max(256.0, float(np.quantile(recent_targets, self.reclaim_quantile)))
             self.reclaim_threshold_mb = round(0.6 * self.reclaim_threshold_mb + 0.4 * target_thresh, 3)
 
         self.update_count += 1
@@ -420,7 +420,7 @@ class AdaptivePredictorMonitor:
         self,
         predictor: OnlineRidgePredictor,
         device: int = 0,
-        poll_interval_s: float = 0.05,
+        poll_interval_s: float = 0.25,
     ) -> None:
         self.predictor = predictor
         self.device = int(device)

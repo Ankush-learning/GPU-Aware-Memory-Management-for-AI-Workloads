@@ -1,0 +1,37 @@
+{
+  "experiment_id": "training_predictive_demo",
+  "experiment_type": "training",
+  "allocators": [
+    "naive_cuda",
+    "pytorch_native",
+    "gpu_aware",
+    "gpu_aware_predictive"
+  ],
+  "parameters": {
+    "models": [
+      "resnet50",
+      "transformer_large",
+      "vit_b_16"
+    ],
+    "timed_steps": 4,
+    "warmup_steps": 2,
+    "trials": 1
+  },
+  "label": "4-Allocator Heavy Training Comparison (with gpu_aware_predictive)",
+  "status": "Completed",
+  "created_at_utc": "2026-12-22T04:14:00+00:00",
+  "started_at_utc": "2026-12-22T04:12:58+00:00",
+  "ended_at_utc": "2026-12-22T04:13:59+00:00",
+  "duration_seconds": 61.0,
+  "exit_code": 0,
+  "error_message": null,
+  "environment": {
+    "os": "Windows 10",
+    "python_version": "3.10.6",
+    "pytorch_version": "2.6.0+cu124",
+    "cuda_version": "12.4",
+    "gpu_model": "NVIDIA GeForce RTX 4050 Laptop GPU",
+    "driver_version": "591.74",
+    "seed": 500
+  }
+}

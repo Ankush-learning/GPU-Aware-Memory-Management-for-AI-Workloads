@@ -79,6 +79,7 @@ private:
     uint64_t reclaim_latency_ns_total_ = 0;
 
     uint64_t op_count_ = 0;
+    uint64_t last_reclaim_op_ = 0;
     uint64_t window_start_ns_ = 0;
     uint64_t window_ops_ = 0;
     double prev_alloc_mb_ = 0.0;
@@ -91,7 +92,9 @@ private:
     double last_predicted_mb_ = 0.0;
 
     std::deque<TraceSample> trace_;
-    static constexpr std::size_t kMaxTraceSamples = 2048;
+    static constexpr std::size_t kMaxTraceSamples = 128;
+    static constexpr uint64_t kReclaimCooldownOps = 4096;
+    static constexpr std::size_t kMinFreeBytesToReclaim = 128ULL * 1024ULL * 1024ULL;
 };
 
 } // namespace gpu_aware

@@ -1,16 +1,16 @@
 allocator,workload,steps_per_trial,trials,cache_hit_rate_pct,cuda_malloc_calls_mean,total_alloc_requests_mean,pool_utilization_pct,mean_alloc_us,p50_alloc_us,peak_reserved_mb,peak_allocated_mb
-pytorch_native,64 KiB,100,2,99.02,1.0,102.0,3.12,11.068,11.55,2.0,0.06
-pytorch_native,1 MiB,100,2,99.02,1.0,102.0,50.0,14.762,12.45,2.0,1.0
-pytorch_native,4 MiB,100,2,99.02,1.0,102.0,20.0,8.098,9.3,20.0,4.0
-pytorch_native,16 MiB,100,2,99.02,1.0,102.0,100.0,6.367,2.4,16.0,16.0
-pytorch_native,mixed_cycle,100,2,98.1,2.0,105.0,1.14,5.069,4.0,22.0,4.0
-gpu_aware_static,64 KiB,100,2,99.03,1.0,103.0,3.12,12.995,10.7,2.0,0.06
-gpu_aware_static,1 MiB,100,2,99.03,1.0,103.0,50.0,6.195,4.7,2.0,1.0
-gpu_aware_static,4 MiB,100,2,99.03,1.0,103.0,20.0,5.53,4.8,20.0,4.0
-gpu_aware_static,16 MiB,100,2,99.03,1.0,103.0,80.0,9.364,10.1,20.0,16.0
-gpu_aware_static,mixed_cycle,100,2,98.13,2.0,107.0,1.14,7.332,5.0,22.0,4.0
-gpu_aware_adaptive,64 KiB,100,2,99.03,1.0,103.0,3.12,9.736,9.9,2.0,0.06
-gpu_aware_adaptive,1 MiB,100,2,99.03,1.0,103.0,50.0,6.279,4.8,2.0,1.0
-gpu_aware_adaptive,4 MiB,100,2,99.03,1.0,103.0,20.0,4.914,4.8,20.0,4.0
-gpu_aware_adaptive,16 MiB,100,2,99.03,1.0,103.0,80.0,3.301,2.8,20.0,16.0
-gpu_aware_adaptive,mixed_cycle,100,2,98.13,2.0,107.0,1.14,5.34,4.6,22.0,4.0
+pytorch_native,64 KiB,100,2,99.02,1.0,102.0,3.12,4.075,4.2,2.0,0.06
+pytorch_native,1 MiB,100,2,99.02,1.0,102.0,50.0,4.149,3.7,2.0,1.0
+pytorch_native,4 MiB,100,2,99.02,1.0,102.0,20.0,4.328,4.4,20.0,4.0
+pytorch_native,16 MiB,100,2,99.02,1.0,102.0,100.0,7.2,4.2,16.0,16.0
+pytorch_native,mixed_cycle,100,2,98.1,2.0,105.0,1.14,5.492,4.3,22.0,4.0
+gpu_aware_static,64 KiB,100,2,99.03,1.0,103.0,3.12,12.578,12.7,2.0,0.06
+gpu_aware_static,1 MiB,100,2,99.03,1.0,103.0,50.0,12.302,12.7,2.0,1.0
+gpu_aware_static,4 MiB,100,2,99.03,1.0,103.0,20.0,13.271,13.1,20.0,4.0
+gpu_aware_static,16 MiB,100,2,99.03,1.0,103.0,80.0,8.424,10.0,20.0,16.0
+gpu_aware_static,mixed_cycle,100,2,98.13,2.0,107.0,1.14,8.662,6.85,22.0,4.0
+gpu_aware_adaptive,64 KiB,100,2,99.03,1.0,103.0,3.12,4.304,3.2,2.0,0.06
+gpu_aware_adaptive,1 MiB,100,2,99.03,1.0,103.0,50.0,4.534,4.5,2.0,1.0
+gpu_aware_adaptive,4 MiB,100,2,99.03,1.0,103.0,20.0,4.556,4.6,20.0,4.0
+gpu_aware_adaptive,16 MiB,100,2,99.03,1.0,103.0,80.0,3.59,2.9,20.0,16.0
+gpu_aware_adaptive,mixed_cycle,100,2,98.13,2.0,107.0,1.14,9.822,4.8,22.0,4.0

@@ -11,8 +11,8 @@
         "cuda_malloc_calls_mean": 1.0,
         "total_alloc_requests_mean": 102.0,
         "pool_utilization_pct": 3.12,
-        "mean_alloc_us": 11.068,
-        "p50_alloc_us": 11.55,
+        "mean_alloc_us": 4.075,
+        "p50_alloc_us": 4.2,
         "peak_reserved_mb": 2.0,
         "peak_allocated_mb": 0.06
       },
@@ -25,8 +25,8 @@
         "cuda_malloc_calls_mean": 1.0,
         "total_alloc_requests_mean": 102.0,
         "pool_utilization_pct": 50.0,
-        "mean_alloc_us": 14.762,
-        "p50_alloc_us": 12.45,
+        "mean_alloc_us": 4.149,
+        "p50_alloc_us": 3.7,
         "peak_reserved_mb": 2.0,
         "peak_allocated_mb": 1.0
       },
@@ -39,8 +39,8 @@
         "cuda_malloc_calls_mean": 1.0,
         "total_alloc_requests_mean": 102.0,
         "pool_utilization_pct": 20.0,
-        "mean_alloc_us": 8.098,
-        "p50_alloc_us": 9.3,
+        "mean_alloc_us": 4.328,
+        "p50_alloc_us": 4.4,
         "peak_reserved_mb": 20.0,
         "peak_allocated_mb": 4.0
       },
@@ -53,8 +53,8 @@
         "cuda_malloc_calls_mean": 1.0,
         "total_alloc_requests_mean": 102.0,
         "pool_utilization_pct": 100.0,
-        "mean_alloc_us": 6.367,
-        "p50_alloc_us": 2.4,
+        "mean_alloc_us": 7.2,
+        "p50_alloc_us": 4.2,
         "peak_reserved_mb": 16.0,
         "peak_allocated_mb": 16.0
       },
@@ -67,8 +67,8 @@
         "cuda_malloc_calls_mean": 2.0,
         "total_alloc_requests_mean": 105.0,
         "pool_utilization_pct": 1.14,
-        "mean_alloc_us": 5.069,
-        "p50_alloc_us": 4.0,
+        "mean_alloc_us": 5.492,
+        "p50_alloc_us": 4.3,
         "peak_reserved_mb": 22.0,
         "peak_allocated_mb": 4.0
       }
@@ -86,8 +86,8 @@
         "cuda_malloc_calls_mean": 1.0,
         "total_alloc_requests_mean": 103.0,
         "pool_utilization_pct": 3.12,
-        "mean_alloc_us": 12.995,
-        "p50_alloc_us": 10.7,
+        "mean_alloc_us": 12.578,
+        "p50_alloc_us": 12.7,
         "peak_reserved_mb": 2.0,
         "peak_allocated_mb": 0.06
       },
@@ -100,8 +100,8 @@
         "cuda_malloc_calls_mean": 1.0,
         "total_alloc_requests_mean": 103.0,
         "pool_utilization_pct": 50.0,
-        "mean_alloc_us": 6.195,
-        "p50_alloc_us": 4.7,
+        "mean_alloc_us": 12.302,
+        "p50_alloc_us": 12.7,
         "peak_reserved_mb": 2.0,
         "peak_allocated_mb": 1.0
       },
@@ -114,8 +114,8 @@
         "cuda_malloc_calls_mean": 1.0,
         "total_alloc_requests_mean": 103.0,
         "pool_utilization_pct": 20.0,
-        "mean_alloc_us": 5.53,
-        "p50_alloc_us": 4.8,
+        "mean_alloc_us": 13.271,
+        "p50_alloc_us": 13.1,
         "peak_reserved_mb": 20.0,
         "peak_allocated_mb": 4.0
       },
@@ -128,8 +128,8 @@
         "cuda_malloc_calls_mean": 1.0,
         "total_alloc_requests_mean": 103.0,
         "pool_utilization_pct": 80.0,
-        "mean_alloc_us": 9.364,
-        "p50_alloc_us": 10.1,
+        "mean_alloc_us": 8.424,
+        "p50_alloc_us": 10.0,
         "peak_reserved_mb": 20.0,
         "peak_allocated_mb": 16.0
       },
@@ -142,8 +142,8 @@
         "cuda_malloc_calls_mean": 2.0,
         "total_alloc_requests_mean": 107.0,
         "pool_utilization_pct": 1.14,
-        "mean_alloc_us": 7.332,
-        "p50_alloc_us": 5.0,
+        "mean_alloc_us": 8.662,
+        "p50_alloc_us": 6.85,
         "peak_reserved_mb": 22.0,
         "peak_allocated_mb": 4.0
       }
@@ -161,8 +161,8 @@
         "cuda_malloc_calls_mean": 1.0,
         "total_alloc_requests_mean": 103.0,
         "pool_utilization_pct": 3.12,
-        "mean_alloc_us": 9.736,
-        "p50_alloc_us": 9.9,
+        "mean_alloc_us": 4.304,
+        "p50_alloc_us": 3.2,
         "peak_reserved_mb": 2.0,
         "peak_allocated_mb": 0.06
       },
@@ -175,8 +175,8 @@
         "cuda_malloc_calls_mean": 1.0,
         "total_alloc_requests_mean": 103.0,
         "pool_utilization_pct": 50.0,
-        "mean_alloc_us": 6.279,
-        "p50_alloc_us": 4.8,
+        "mean_alloc_us": 4.534,
+        "p50_alloc_us": 4.5,
         "peak_reserved_mb": 2.0,
         "peak_allocated_mb": 1.0
       },
@@ -189,8 +189,8 @@
         "cuda_malloc_calls_mean": 1.0,
         "total_alloc_requests_mean": 103.0,
         "pool_utilization_pct": 20.0,
-        "mean_alloc_us": 4.914,
-        "p50_alloc_us": 4.8,
+        "mean_alloc_us": 4.556,
+        "p50_alloc_us": 4.6,
         "peak_reserved_mb": 20.0,
         "peak_allocated_mb": 4.0
       },
@@ -203,8 +203,8 @@
         "cuda_malloc_calls_mean": 1.0,
         "total_alloc_requests_mean": 103.0,
         "pool_utilization_pct": 80.0,
-        "mean_alloc_us": 3.301,
-        "p50_alloc_us": 2.8,
+        "mean_alloc_us": 3.59,
+        "p50_alloc_us": 2.9,
         "peak_reserved_mb": 20.0,
         "peak_allocated_mb": 16.0
       },
@@ -217,8 +217,8 @@
         "cuda_malloc_calls_mean": 2.0,
         "total_alloc_requests_mean": 107.0,
         "pool_utilization_pct": 1.14,
-        "mean_alloc_us": 5.34,
-        "p50_alloc_us": 4.6,
+        "mean_alloc_us": 9.822,
+        "p50_alloc_us": 4.8,
         "peak_reserved_mb": 22.0,
         "peak_allocated_mb": 4.0
       }

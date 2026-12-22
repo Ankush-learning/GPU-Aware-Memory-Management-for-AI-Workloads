@@ -110,8 +110,12 @@ std::size_t DeviceMemoryPool::compute_slab_size(std::size_t aligned_bytes) const
     if (aligned_bytes <= config_.small_alloc_threshold) {
         return std::max(aligned_bytes, config_.small_slab_bytes);
     }
-    if (aligned_bytes <= config_.large_slab_bytes) {
-        return config_.large_slab_bytes;
+    std::size_t effective_large_slab = config_.large_slab_bytes;
+    if (predictor_.weights().enabled && predictor_.last_predicted_mb() > 1024.0) {
+        effective_large_slab = config_.large_slab_bytes * 2;
+    }
+    if (aligned_bytes <= effective_large_slab) {
+        return effective_large_slab;
     }
     const std::size_t gran = std::max<std::size_t>(
         config_.large_alloc_granularity,

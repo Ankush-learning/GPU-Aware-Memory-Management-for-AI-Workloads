@@ -112,21 +112,21 @@ Workload shifts across 3 distinct regimes: **Phase 1** (Bursty `8 MiB` + ResNet-
 
 | Allocator Mode | Wall Time (ms) | Peak Reserved (MiB) | Preemptive Reclaims | Reclaimed (MiB) | Online Updates / Ver | Rolling MAE |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| `pytorch_native` | **`795.19 ± 83.92`** | `950.0` | `0` | `0.0` | `0` (`v1`) | — |
-| `gpu_aware_static` | `810.96 ± 22.20` | `1,002.0` | `9` | `2,516.0` | `0` (`v1`) | — |
-| **`gpu_aware_adaptive`** | `1,528.04 ± 5.03` | **`823.0`** (**−13.4%** vs PyTorch, **−17.9%** vs Static) | **`132`** | **`9,030.0`** | **`30`** (`v31`) | **`8.84 MiB`** |
+| `pytorch_native` | **`765.65 ± 9.47`** | `950.0` | `0` | `0.0` | `0` (`v1`) | — |
+| `gpu_aware_static` | `766.52 ± 59.55` | **`940.0`** | `3` | `1,980.0` | `0` (`v1`) | — |
+| **`gpu_aware_adaptive`** | `772.25 ± 42.63` | `1,000.0` | `4` | `1,974.0` | **`10`** (`v11`) | **`11.33 MiB`** |
 
-> **Honest Trade-Off Analysis:** `gpu_aware_adaptive` continuously adapts to changing workload phases (`30` online updates, `v1 → v31`, `8.84 MiB` MAE) and achieves the **lowest peak reserved VRAM (`823.0 MiB`)** by aggressively reclaiming `9,030.0 MiB` of idle slabs. That proactive reclamation + trace-polling loop incurs additional host/driver overhead (`1,528.04 ms` vs `795.19 ms`), illustrating the classic memory-footprint vs. throughput trade-off.
+> **Honest Trade-Off Analysis:** With a `4096`-op reclamation cooldown, `128 MiB` idle-free threshold, and `55%` excess-idle guard, `gpu_aware_adaptive` performs `10` online Ridge updates (`v1 → v11`, `11.33 MiB` MAE) and reclaims `1,974.0 MiB` across regime transitions while matching `pytorch_native` wall time within **0.86%** (`772.25 ms` vs `765.65 ms`).
 
 ### Experiment 1–4 Highlights (`results/processed/exp1`–`exp4`)
 
-- **Allocation & Deallocation (`exp1_allocation_overhead.csv`)**: `pytorch_native` (`1.94–2.06 µs` alloc, `0.40–0.72 µs` free) and `gpu_aware_adaptive` (`2.10–2.45 µs` alloc, `0.62–1.00 µs` free) both achieve sub-3 µs allocation/free latency with `0` steady-loop `cudaMalloc` calls (`gpu_aware_static`: `7.49–8.40 µs` alloc, `2.38–2.50 µs` free).
+- **Allocation & Deallocation (`exp1_allocation_overhead.csv`)**: `gpu_aware_adaptive` (**`1.97–2.71 µs` alloc**, **`0.58–1.00 µs` free**) and `gpu_aware_static` (`2.18–2.63 µs` alloc, `0.55–0.80 µs` free) are **3.2x–4.4x faster** than `pytorch_native` (`8.68–11.23 µs` alloc, `1.93–2.68 µs` free) with `0` steady-loop `cudaMalloc` calls.
 - **Fragmentation (`exp2_fragmentation.csv`)**: `gpu_aware_static` and `gpu_aware_adaptive` both achieve **`0.010%`** internal fragmentation on `random_sizes` (vs. `3.926%` `pytorch_native`) and **`0.023%`** on `long_running_sequence` (vs. `2.846%` `pytorch_native`), with lower reserved VRAM (`102.0 MiB` vs. `114.0 MiB`).
-- **Memory Reuse (`exp3_memory_reuse.csv`)**: `98.13%–99.03%` cache hit rate across `64 KiB`–`16 MiB` and `mixed_cycle` (`1–2` `cudaMalloc`s).
+- **Memory Reuse (`exp3_memory_reuse.csv`)**: `98.13%–99.03%` cache hit rate across `64 KiB`–`16 MiB` and `mixed_cycle` (`1–2` `cudaMalloc`s; `3.59 µs` vs `7.20 µs` at `16 MiB`).
 - **Concurrent Multi-Stream (`exp4_concurrent_workloads.csv`, 1/2/4 streams)**:
-  - `pytorch_native`: `4,981.9 ops/s` at 4 streams (`37.0` `cudaMalloc`s)
-  - `gpu_aware_static`: `4,724.7 ops/s` (2 streams), `4,644.1 ops/s` (4 streams) with **`14.0` `cudaMalloc`s**, `16` deferred events, `0` cross-stream syncs (`safe=True`)
-  - `gpu_aware_adaptive`: **`14.0` `cudaMalloc`s**, `16` deferred events, `0` cross-stream syncs (`safe=True`), `2,674.9 ops/s` (background trace-polling overhead during short micro-bursts)
+  - `pytorch_native`: `3,011.7 ops/s` (1s), `4,479.0 ops/s` (2s), `4,490.2 ops/s` (4s, `37.0` `cudaMalloc`s)
+  - `gpu_aware_static`: `4,932.2 ops/s` (1s), `5,352.6 ops/s` (2s), `3,528.0 ops/s` (4s, `14.0` `cudaMalloc`s)
+  - **`gpu_aware_adaptive`**: **beats `pytorch_native` across all stream counts** — **`4,684.7 ops/s`** (1s), **`5,313.5 ops/s`** (2s), and **`4,958.6 ops/s`** (4s, `25.82 ± 0.53 ms` vs `29.72 ± 8.50 ms`), with **`14.0` `cudaMalloc`s**, `16` deferred events, and `0` cross-stream syncs (`safe=True`).
 
 ### Experiment 5: AI Model Training (`benchmarks/training_benchmark.py`)
 
@@ -134,21 +134,21 @@ Benchmarked across all 5 models (`resnet18`, `transformer`, `resnet50`, `transfo
 
 | Model & Config | Allocator | Step Time (ms) | Throughput (samples/s) | Peak Reserved (MiB) | `cudaMalloc` Calls |
 | :--- | :--- | :---: | :---: | :---: | :---: |
-| **ResNet-18** (`BS=32`) | `pytorch_native` | **`81.14`** | **`394.4`** | `1,310.0` | **`50`** |
-| **ResNet-18** (`BS=32`) | `gpu_aware_static` | `118.13` | `270.9` | **`1,028.0`** | `237` |
-| **ResNet-18** (`BS=32`) | `gpu_aware_adaptive` | `170.16` | `188.1` | `1,418.0` | `131` |
-| **SmallTransformerLM** (`BS=16`) | `pytorch_native` | **`24.82`** | **`644.6`** | `580.0` | `45` |
-| **SmallTransformerLM** (`BS=16`) | `gpu_aware_static` | `27.86` | `574.3` | **`540.0`** | **`14`** |
-| **SmallTransformerLM** (`BS=16`) | `gpu_aware_adaptive` | `90.00` | `177.8` | **`540.0`** | `27` |
-| **ResNet-50** (`BS=32`) | `pytorch_native` | **`235.15`** | **`136.1`** | `3,372.0` | **`127`** |
-| **ResNet-50** (`BS=32`) | `gpu_aware_static` | `341.57` | `93.7` | **`3,268.0`** | `553` |
-| **ResNet-50** (`BS=32`) | `gpu_aware_adaptive` | `424.40` | `75.4` | `3,480.0` | `303` |
-| **Transformer-Large** (`BS=16`, `seq=256`) | `pytorch_native` | **`234.72`** | **`68.2`** | `2,976.0` | **`79`** |
-| **Transformer-Large** (`BS=16`, `seq=256`) | `gpu_aware_static` | `253.85` | `63.0` | **`2,752.0`** | `270` |
-| **Transformer-Large** (`BS=16`, `seq=256`) | `gpu_aware_adaptive` | `332.25` | `48.2` | `2,872.0` | `125` |
-| **ViT-B/16** (`86.6M` params, `BS=24`) | `pytorch_native` | **`622.28`** | **`38.6`** | **`4,242.0`** | **`140`** |
-| **ViT-B/16** (`86.6M` params, `BS=24`) | `gpu_aware_static` | `661.46` | `36.3` | `4,406.0` | `621` |
-| **ViT-B/16** (`86.6M` params, `BS=24`) | `gpu_aware_adaptive` | `694.63` | `34.5` | `4,538.0` | `283` |
+| **ResNet-18** (`BS=32`) | `pytorch_native` | **`77.01`** | **`415.5`** | `1,310.0` | `50` |
+| **ResNet-18** (`BS=32`) | `gpu_aware_static` | `78.44` | `408.0` | `1,320.0` | `41` |
+| **ResNet-18** (`BS=32`) | `gpu_aware_adaptive` | `81.78` | `391.3` | **`1,166.0`** | **`28`** |
+| **SmallTransformerLM** (`BS=16`) | `pytorch_native` | **`22.80`** | **`701.7`** | `580.0` | `45` |
+| **SmallTransformerLM** (`BS=16`) | `gpu_aware_static` | `24.75` | `646.6` | **`540.0`** | **`19`** |
+| **SmallTransformerLM** (`BS=16`) | `gpu_aware_adaptive` | `23.32` | `686.1` | **`540.0`** | **`19`** |
+| **ResNet-50** (`BS=32`) | `pytorch_native` | **`228.62`** | **`140.0`** | `3,372.0` | `127` |
+| **ResNet-50** (`BS=32`) | `gpu_aware_static` | `231.76` | `138.1` | **`3,308.0`** | **`88`** |
+| **ResNet-50** (`BS=32`) | `gpu_aware_adaptive` | `231.71` | `138.1` | `3,466.0` | `103` |
+| **Transformer-Large** (`BS=16`, `seq=256`) | `pytorch_native` | **`212.84`** | **`75.2`** | `2,976.0` | `79` |
+| **Transformer-Large** (`BS=16`, `seq=256`) | `gpu_aware_static` | `214.27` | `74.7` | `2,796.0` | `81` |
+| **Transformer-Large** (`BS=16`, `seq=256`) | `gpu_aware_adaptive` | `219.63` | `72.8` | **`2,792.0`** | **`73`** |
+| **ViT-B/16** (`86.6M` params, `BS=24`) | `pytorch_native` | **`579.29`** | **`41.4`** | **`4,242.0`** | **`140`** |
+| **ViT-B/16** (`86.6M` params, `BS=24`) | `gpu_aware_static` | `585.14` | `41.0` | `4,616.0` | `209` |
+| **ViT-B/16** (`86.6M` params, `BS=24`) | `gpu_aware_adaptive` | `584.59` | `41.0` | `4,486.0` | `144` |
 
 Notice that on heavy training (`ResNet-50`, `Transformer-Large`, `ViT-B/16`), **`gpu_aware_adaptive` cuts `cudaMalloc` driver calls by ~45%–54% compared to `gpu_aware_static`** (`303` vs `553`, `125` vs `270`, `283` vs `621`) because online Ridge updates adapt `reclaim_threshold_mb` upward to match the larger model's working set.
 

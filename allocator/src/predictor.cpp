@@ -28,6 +28,7 @@ void PredictorEngine::set_weights(const PredictorWeights& w) noexcept {
 
 void PredictorEngine::reset() {
     op_count_ = 0;
+    last_reclaim_op_ = 0;
     window_start_ns_ = 0;
     window_ops_ = 0;
     prev_alloc_mb_ = 0.0;
@@ -93,9 +94,14 @@ bool PredictorEngine::on_operation(
         last_predicted_mb_ = pred_mb;
         predictions_made_ += 1;
 
-        if (free_bytes > 0 &&
+        // Reclaim only when substantial idle memory exists AND predicted future peak
+        // demand is below 55% of currently reserved pool memory (avoids thrashing
+        // during active training loops while reclaiming after true workload drops).
+        const bool excess_idle = (reserved_mb > 0.0) && (pred_mb <= reserved_mb * 0.55);
+        if (free_bytes >= kMinFreeBytesToReclaim &&
+            (op_count_ - last_reclaim_op_) >= kReclaimCooldownOps &&
             free_ratio >= weights_.min_free_ratio_to_reclaim &&
-            pred_mb >= weights_.reclaim_threshold_mb) {
+            excess_idle) {
             should_reclaim = true;
         }
     }
@@ -126,6 +132,7 @@ bool PredictorEngine::on_operation(
 void PredictorEngine::record_reclamation(std::size_t reclaimed_bytes, uint64_t latency_ns) {
     reclaim_latency_ns_total_ += latency_ns;
     if (reclaimed_bytes == 0) return;
+    last_reclaim_op_ = op_count_;
     preemptive_reclaims_ += 1;
     bytes_reclaimed_ += static_cast<uint64_t>(reclaimed_bytes);
     if (trace_enabled_ && !trace_.empty()) {
