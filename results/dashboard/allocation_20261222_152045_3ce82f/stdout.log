@@ -1,0 +1,16 @@
+=== Running Experiment 1: Allocation Overhead Benchmark ===
+  pytorch_native | 4 KiB  | alloc mean=    3.54 us (P50=   2.40, P95=    5.51) | free mean=    0.65 us | cudaMallocs=0
+  pytorch_native | 64 KiB | alloc mean=    2.27 us (P50=   1.70, P95=    3.96) | free mean=    0.78 us | cudaMallocs=0
+  pytorch_native | 1 MiB  | alloc mean=    1.93 us (P50=   1.80, P95=    2.01) | free mean=    0.51 us | cudaMallocs=0
+  pytorch_native | 8 MiB  | alloc mean=    2.19 us (P50=   1.90, P95=    3.21) | free mean=    0.51 us | cudaMallocs=0
+  pytorch_native | 32 MiB | alloc mean=    2.59 us (P50=   1.80, P95=    4.00) | free mean=    0.54 us | cudaMallocs=0
+  gpu_aware_static | 4 KiB  | alloc mean=    4.71 us (P50=   3.25, P95=   12.64) | free mean=    1.22 us | cudaMallocs=0
+  gpu_aware_static | 64 KiB | alloc mean=    4.16 us (P50=   3.35, P95=    7.00) | free mean=    1.50 us | cudaMallocs=0
+  gpu_aware_static | 1 MiB  | alloc mean=    4.61 us (P50=   3.70, P95=    8.73) | free mean=    1.42 us | cudaMallocs=0
+  gpu_aware_static | 8 MiB  | alloc mean=    3.18 us (P50=   2.10, P95=    6.71) | free mean=    0.79 us | cudaMallocs=0
+  gpu_aware_static | 32 MiB | alloc mean=    3.14 us (P50=   2.90, P95=    6.11) | free mean=    0.83 us | cudaMallocs=0
+  gpu_aware_adaptive | 4 KiB  | alloc mean=    2.61 us (P50=   2.20, P95=    4.01) | free mean=    0.84 us | cudaMallocs=0
+  gpu_aware_adaptive | 64 KiB | alloc mean=    3.04 us (P50=   2.20, P95=    5.51) | free mean=    0.96 us | cudaMallocs=0
+  gpu_aware_adaptive | 1 MiB  | alloc mean=    2.73 us (P50=   2.10, P95=    4.25) | free mean=    0.83 us | cudaMallocs=0
+  gpu_aware_adaptive | 8 MiB  | alloc mean=    3.43 us (P50=   2.25, P95=    6.74) | free mean=    1.08 us | cudaMallocs=0
+  gpu_aware_adaptive | 32 MiB | alloc mean=    3.27 us (P50=   2.90, P95=    7.02) | free mean=    0.98 us | cudaMallocs=0

@@ -1,0 +1,16 @@
+=== Running Experiment 3: Memory Reuse Benchmark ===
+  pytorch_native | 64 KiB      | hit_rate= 99.02% | cudaMallocs=   1.0 | alloc=   4.80 us | peak_res=  2.0 MiB vs alloc=  0.1 MiB
+  pytorch_native | 1 MiB       | hit_rate= 99.02% | cudaMallocs=   1.0 | alloc=   4.81 us | peak_res=  2.0 MiB vs alloc=  1.0 MiB
+  pytorch_native | 4 MiB       | hit_rate= 99.02% | cudaMallocs=   1.0 | alloc=   4.55 us | peak_res= 20.0 MiB vs alloc=  4.0 MiB
+  pytorch_native | 16 MiB      | hit_rate= 99.02% | cudaMallocs=   1.0 | alloc=   5.90 us | peak_res= 16.0 MiB vs alloc= 16.0 MiB
+  pytorch_native | mixed_cycle | hit_rate= 98.10% | cudaMallocs=   2.0 | alloc=   6.39 us | peak_res= 22.0 MiB vs alloc=  4.0 MiB
+  gpu_aware_static | 64 KiB      | hit_rate= 99.03% | cudaMallocs=   1.0 | alloc=   8.29 us | peak_res=  2.0 MiB vs alloc=  0.1 MiB
+  gpu_aware_static | 1 MiB       | hit_rate= 99.03% | cudaMallocs=   1.0 | alloc=   9.93 us | peak_res=  2.0 MiB vs alloc=  1.0 MiB
+  gpu_aware_static | 4 MiB       | hit_rate= 99.03% | cudaMallocs=   1.0 | alloc=   5.35 us | peak_res= 20.0 MiB vs alloc=  4.0 MiB
+  gpu_aware_static | 16 MiB      | hit_rate= 99.03% | cudaMallocs=   1.0 | alloc=   6.73 us | peak_res= 20.0 MiB vs alloc= 16.0 MiB
+  gpu_aware_static | mixed_cycle | hit_rate= 98.13% | cudaMallocs=   2.0 | alloc=   5.10 us | peak_res= 22.0 MiB vs alloc=  4.0 MiB
+  gpu_aware_adaptive | 64 KiB      | hit_rate= 99.03% | cudaMallocs=   1.0 | alloc=  10.52 us | peak_res=  2.0 MiB vs alloc=  0.1 MiB
+  gpu_aware_adaptive | 1 MiB       | hit_rate= 99.03% | cudaMallocs=   1.0 | alloc=   4.38 us | peak_res=  2.0 MiB vs alloc=  1.0 MiB
+  gpu_aware_adaptive | 4 MiB       | hit_rate= 99.03% | cudaMallocs=   1.0 | alloc=   4.83 us | peak_res= 20.0 MiB vs alloc=  4.0 MiB
+  gpu_aware_adaptive | 16 MiB      | hit_rate= 99.03% | cudaMallocs=   1.0 | alloc=   3.76 us | peak_res= 20.0 MiB vs alloc= 16.0 MiB
+  gpu_aware_adaptive | mixed_cycle | hit_rate= 98.13% | cudaMallocs=   2.0 | alloc=   4.58 us | peak_res= 22.0 MiB vs alloc=  4.0 MiB

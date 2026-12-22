@@ -1,0 +1,7 @@
+=== Running Experiment 5: Real AI Model Training Benchmark ===
+  pytorch_native | resnet18    (BS=32) | step=122.39 +/- 34.81 ms | samples/s= 273.2 | peak_res=1307.3 MiB | cudaMallocs=  48.7
+  pytorch_native | transformer (BS=16) | step= 38.84 +/- 6.68 ms | samples/s= 422.4 | peak_res= 580.0 MiB | cudaMallocs=  45.0
+  gpu_aware_static | resnet18    (BS=32) | step=145.69 +/- 22.07 ms | samples/s= 221.5 | peak_res=1420.7 MiB | cudaMallocs=  73.3
+  gpu_aware_static | transformer (BS=16) | step= 42.82 +/- 5.47 ms | samples/s= 379.2 | peak_res= 548.0 MiB | cudaMallocs=  23.0
+  gpu_aware_adaptive | resnet18    (BS=32) | step=148.93 +/- 25.07 ms | samples/s= 217.2 | peak_res=1406.7 MiB | cudaMallocs=  67.3
+  gpu_aware_adaptive | transformer (BS=16) | step= 41.08 +/- 4.95 ms | samples/s= 389.9 | peak_res= 541.3 MiB | cudaMallocs=  24.3

@@ -1,0 +1,227 @@
+{
+  "pytorch_native": {
+    "allocator": "pytorch_native",
+    "rows": [
+      {
+        "allocator": "pytorch_native",
+        "workload": "64 KiB",
+        "steps_per_trial": 100,
+        "trials": 3,
+        "cache_hit_rate_pct": 99.02,
+        "cuda_malloc_calls_mean": 1.0,
+        "total_alloc_requests_mean": 102.0,
+        "pool_utilization_pct": 3.12,
+        "mean_alloc_us": 4.803,
+        "p50_alloc_us": 4.2,
+        "peak_reserved_mb": 2.0,
+        "peak_allocated_mb": 0.06
+      },
+      {
+        "allocator": "pytorch_native",
+        "workload": "1 MiB",
+        "steps_per_trial": 100,
+        "trials": 3,
+        "cache_hit_rate_pct": 99.02,
+        "cuda_malloc_calls_mean": 1.0,
+        "total_alloc_requests_mean": 102.0,
+        "pool_utilization_pct": 50.0,
+        "mean_alloc_us": 4.814,
+        "p50_alloc_us": 2.8,
+        "peak_reserved_mb": 2.0,
+        "peak_allocated_mb": 1.0
+      },
+      {
+        "allocator": "pytorch_native",
+        "workload": "4 MiB",
+        "steps_per_trial": 100,
+        "trials": 3,
+        "cache_hit_rate_pct": 99.02,
+        "cuda_malloc_calls_mean": 1.0,
+        "total_alloc_requests_mean": 102.0,
+        "pool_utilization_pct": 20.0,
+        "mean_alloc_us": 4.548,
+        "p50_alloc_us": 2.8,
+        "peak_reserved_mb": 20.0,
+        "peak_allocated_mb": 4.0
+      },
+      {
+        "allocator": "pytorch_native",
+        "workload": "16 MiB",
+        "steps_per_trial": 100,
+        "trials": 3,
+        "cache_hit_rate_pct": 99.02,
+        "cuda_malloc_calls_mean": 1.0,
+        "total_alloc_requests_mean": 102.0,
+        "pool_utilization_pct": 100.0,
+        "mean_alloc_us": 5.902,
+        "p50_alloc_us": 3.7,
+        "peak_reserved_mb": 16.0,
+        "peak_allocated_mb": 16.0
+      },
+      {
+        "allocator": "pytorch_native",
+        "workload": "mixed_cycle",
+        "steps_per_trial": 100,
+        "trials": 3,
+        "cache_hit_rate_pct": 98.1,
+        "cuda_malloc_calls_mean": 2.0,
+        "total_alloc_requests_mean": 105.0,
+        "pool_utilization_pct": 1.14,
+        "mean_alloc_us": 6.387,
+        "p50_alloc_us": 4.5,
+        "peak_reserved_mb": 22.0,
+        "peak_allocated_mb": 4.0
+      }
+    ]
+  },
+  "gpu_aware_static": {
+    "allocator": "gpu_aware_static",
+    "rows": [
+      {
+        "allocator": "gpu_aware_static",
+        "workload": "64 KiB",
+        "steps_per_trial": 100,
+        "trials": 3,
+        "cache_hit_rate_pct": 99.03,
+        "cuda_malloc_calls_mean": 1.0,
+        "total_alloc_requests_mean": 103.0,
+        "pool_utilization_pct": 3.12,
+        "mean_alloc_us": 8.294,
+        "p50_alloc_us": 3.4,
+        "peak_reserved_mb": 2.0,
+        "peak_allocated_mb": 0.06
+      },
+      {
+        "allocator": "gpu_aware_static",
+        "workload": "1 MiB",
+        "steps_per_trial": 100,
+        "trials": 3,
+        "cache_hit_rate_pct": 99.03,
+        "cuda_malloc_calls_mean": 1.0,
+        "total_alloc_requests_mean": 103.0,
+        "pool_utilization_pct": 50.0,
+        "mean_alloc_us": 9.934,
+        "p50_alloc_us": 5.5,
+        "peak_reserved_mb": 2.0,
+        "peak_allocated_mb": 1.0
+      },
+      {
+        "allocator": "gpu_aware_static",
+        "workload": "4 MiB",
+        "steps_per_trial": 100,
+        "trials": 3,
+        "cache_hit_rate_pct": 99.03,
+        "cuda_malloc_calls_mean": 1.0,
+        "total_alloc_requests_mean": 103.0,
+        "pool_utilization_pct": 20.0,
+        "mean_alloc_us": 5.35,
+        "p50_alloc_us": 3.2,
+        "peak_reserved_mb": 20.0,
+        "peak_allocated_mb": 4.0
+      },
+      {
+        "allocator": "gpu_aware_static",
+        "workload": "16 MiB",
+        "steps_per_trial": 100,
+        "trials": 3,
+        "cache_hit_rate_pct": 99.03,
+        "cuda_malloc_calls_mean": 1.0,
+        "total_alloc_requests_mean": 103.0,
+        "pool_utilization_pct": 80.0,
+        "mean_alloc_us": 6.726,
+        "p50_alloc_us": 5.4,
+        "peak_reserved_mb": 20.0,
+        "peak_allocated_mb": 16.0
+      },
+      {
+        "allocator": "gpu_aware_static",
+        "workload": "mixed_cycle",
+        "steps_per_trial": 100,
+        "trials": 3,
+        "cache_hit_rate_pct": 98.13,
+        "cuda_malloc_calls_mean": 2.0,
+        "total_alloc_requests_mean": 107.0,
+        "pool_utilization_pct": 1.14,
+        "mean_alloc_us": 5.097,
+        "p50_alloc_us": 4.5,
+        "peak_reserved_mb": 22.0,
+        "peak_allocated_mb": 4.0
+      }
+    ]
+  },
+  "gpu_aware_adaptive": {
+    "allocator": "gpu_aware_adaptive",
+    "rows": [
+      {
+        "allocator": "gpu_aware_adaptive",
+        "workload": "64 KiB",
+        "steps_per_trial": 100,
+        "trials": 3,
+        "cache_hit_rate_pct": 99.03,
+        "cuda_malloc_calls_mean": 1.0,
+        "total_alloc_requests_mean": 103.0,
+        "pool_utilization_pct": 3.12,
+        "mean_alloc_us": 10.519,
+        "p50_alloc_us": 5.45,
+        "peak_reserved_mb": 2.0,
+        "peak_allocated_mb": 0.06
+      },
+      {
+        "allocator": "gpu_aware_adaptive",
+        "workload": "1 MiB",
+        "steps_per_trial": 100,
+        "trials": 3,
+        "cache_hit_rate_pct": 99.03,
+        "cuda_malloc_calls_mean": 1.0,
+        "total_alloc_requests_mean": 103.0,
+        "pool_utilization_pct": 50.0,
+        "mean_alloc_us": 4.381,
+        "p50_alloc_us": 3.4,
+        "peak_reserved_mb": 2.0,
+        "peak_allocated_mb": 1.0
+      },
+      {
+        "allocator": "gpu_aware_adaptive",
+        "workload": "4 MiB",
+        "steps_per_trial": 100,
+        "trials": 3,
+        "cache_hit_rate_pct": 99.03,
+        "cuda_malloc_calls_mean": 1.0,
+        "total_alloc_requests_mean": 103.0,
+        "pool_utilization_pct": 20.0,
+        "mean_alloc_us": 4.831,
+        "p50_alloc_us": 3.7,
+        "peak_reserved_mb": 20.0,
+        "peak_allocated_mb": 4.0
+      },
+      {
+        "allocator": "gpu_aware_adaptive",
+        "workload": "16 MiB",
+        "steps_per_trial": 100,
+        "trials": 3,
+        "cache_hit_rate_pct": 99.03,
+        "cuda_malloc_calls_mean": 1.0,
+        "total_alloc_requests_mean": 103.0,
+        "pool_utilization_pct": 80.0,
+        "mean_alloc_us": 3.758,
+        "p50_alloc_us": 3.0,
+        "peak_reserved_mb": 20.0,
+        "peak_allocated_mb": 16.0
+      },
+      {
+        "allocator": "gpu_aware_adaptive",
+        "workload": "mixed_cycle",
+        "steps_per_trial": 100,
+        "trials": 3,
+        "cache_hit_rate_pct": 98.13,
+        "cuda_malloc_calls_mean": 2.0,
+        "total_alloc_requests_mean": 107.0,
+        "pool_utilization_pct": 1.14,
+        "mean_alloc_us": 4.582,
+        "p50_alloc_us": 4.8,
+        "peak_reserved_mb": 22.0,
+        "peak_allocated_mb": 4.0
+      }
+    ]
+  }
+}

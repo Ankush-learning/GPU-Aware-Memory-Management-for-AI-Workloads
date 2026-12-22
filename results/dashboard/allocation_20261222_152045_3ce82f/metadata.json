@@ -1,0 +1,60 @@
+{
+  "experiment_id": "allocation_20261222_152045_3ce82f",
+  "experiment_type": "allocation",
+  "allocators": [
+    "pytorch_native",
+    "gpu_aware_static",
+    "gpu_aware_adaptive"
+  ],
+  "parameters": {
+    "sizes": [
+      "4 KiB",
+      "64 KiB",
+      "1 MiB",
+      "8 MiB",
+      "32 MiB"
+    ],
+    "iters": 80,
+    "trials": 3,
+    "warmup": 10
+  },
+  "label": null,
+  "status": "Completed",
+  "created_at_utc": "2026-12-22T15:20:45.954153+00:00",
+  "started_at_utc": "2026-12-22T15:20:45.996234+00:00",
+  "ended_at_utc": "2026-12-22T15:20:57.969748+00:00",
+  "duration_seconds": 11.969,
+  "exit_code": 0,
+  "error_message": null,
+  "command": [
+    "C:\\Users\\acer\\AppData\\Local\\Programs\\Python\\Python310\\python.exe",
+    "C:\\Users\\acer\\.gemini\\antigravity\\scratch\\GPU-Aware-Memory-Management-for-AI-Workloads\\benchmarks\\allocation_benchmark.py",
+    "--allocators",
+    "pytorch_native,gpu_aware_static,gpu_aware_adaptive",
+    "--out-dir",
+    "C:\\Users\\acer\\.gemini\\antigravity\\scratch\\GPU-Aware-Memory-Management-for-AI-Workloads\\results\\dashboard\\allocation_20261222_152045_3ce82f",
+    "--sizes",
+    "4 KiB,64 KiB,1 MiB,8 MiB,32 MiB",
+    "--iters",
+    "80",
+    "--trials",
+    "3",
+    "--warmup",
+    "10"
+  ],
+  "environment": {
+    "git_commit": "2291e67b8de002964a7d0477f0a50524c18b8842",
+    "os": "Windows 10",
+    "python_version": "3.10.6",
+    "pytorch_version": "2.6.0+cu124",
+    "cuda_version": "12.4",
+    "gpu_model": "NVIDIA GeForce RTX 4050 Laptop GPU",
+    "driver_version": "591.74",
+    "allocator_dll_path": "C:\\Users\\acer\\.gemini\\antigravity\\scratch\\GPU-Aware-Memory-Management-for-AI-Workloads\\python\\gpu_aware\\_lib\\gpu_aware_allocator.dll",
+    "seed": 500
+  },
+  "checksums": {
+    "raw/exp1_allocation_raw.json": "d919a71f954c700b54cb71a1647f0d2dbf6022d82461b8017f2ab50208f35289",
+    "processed/exp1_allocation_overhead.csv": "8247199accab458002a759aac39ec2fddb5b442425f2d8f2db3ec3f2cb52b060"
+  }
+}

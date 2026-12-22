@@ -1,4 +1,4 @@
 allocator,trials,wall_ms_mean,wall_ms_std,wall_ms_ci95,peak_allocated_mb,peak_reserved_mb,final_reserved_mb,phys_vram_used_mb,internal_frag_pct,external_frag_pct,cuda_malloc_calls,predictions_made,preemptive_reclaims,reclaimed_mb,prediction_mae_mb,update_count,rollback_count,model_version,update_latency_ms
-pytorch_native,2,765.65,9.47,13.12,525.16,950.0,950.0,2054.5,0.0,92.932,54.0,0,0,0.0,0.0,0,0,1,0.0
-gpu_aware_static,2,766.52,59.55,82.53,518.41,940.0,476.0,1781.5,0.0,86.079,41.5,17744,4,1980.0,0.0,0,0,1,0.0
-gpu_aware_adaptive,2,772.25,42.63,59.09,518.41,1000.0,476.0,1843.5,0.0,86.079,43.5,1109,4,1974.0,11.326,10,0,11,4.875
+pytorch_native,2,926.87,27.14,37.61,525.16,950.0,950.0,2054.5,0.0,92.932,54.0,0,0,0.0,0.0,0,0,1,0.0
+gpu_aware_static,2,869.74,44.06,61.07,518.41,940.0,476.0,1781.5,0.0,86.079,41.5,17744,4,1980.0,0.0,0,0,1,0.0
+gpu_aware_adaptive,2,911.43,2.81,3.89,518.41,913.0,498.0,1854.5,0.0,86.3,39.0,1109,4,1632.0,19.531,12,0,13,4.123

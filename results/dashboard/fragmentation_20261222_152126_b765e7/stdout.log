@@ -1,0 +1,16 @@
+=== Running Experiment 2: Memory Fragmentation Benchmark ===
+  pytorch_native | repeated_small         | res=  4.00 MiB | alloc=  1.76 MiB | free=  2.24 MiB | int_frag= 0.814% | ext_frag= 77.9% | util= 44.0%
+  pytorch_native | mixed_small_large      | res=162.00 MiB | alloc= 21.48 MiB | free=140.52 MiB | int_frag= 0.000% | ext_frag= 85.8% | util= 13.3%
+  pytorch_native | random_sizes           | res=310.00 MiB | alloc=196.54 MiB | free=113.46 MiB | int_frag= 3.926% | ext_frag= 85.8% | util= 63.4%
+  pytorch_native | alternating_alloc_free | res=140.00 MiB | alloc= 64.00 MiB | free= 76.00 MiB | int_frag= 0.000% | ext_frag= 81.6% | util= 45.7%
+  pytorch_native | long_running_sequence  | res=114.00 MiB | alloc= 41.51 MiB | free= 72.49 MiB | int_frag= 2.846% | ext_frag= 72.4% | util= 36.4%
+  gpu_aware_static | repeated_small         | res=  4.00 MiB | alloc=  1.76 MiB | free=  2.24 MiB | int_frag= 0.814% | ext_frag= 77.9% | util= 44.0%
+  gpu_aware_static | mixed_small_large      | res=162.00 MiB | alloc= 21.48 MiB | free=140.52 MiB | int_frag= 0.000% | ext_frag= 85.8% | util= 13.3%
+  gpu_aware_static | random_sizes           | res=322.00 MiB | alloc=188.84 MiB | free=133.16 MiB | int_frag= 0.010% | ext_frag= 85.0% | util= 58.6%
+  gpu_aware_static | alternating_alloc_free | res=140.00 MiB | alloc= 64.00 MiB | free= 76.00 MiB | int_frag= 0.000% | ext_frag= 81.6% | util= 45.7%
+  gpu_aware_static | long_running_sequence  | res=102.00 MiB | alloc= 40.34 MiB | free= 61.66 MiB | int_frag= 0.023% | ext_frag= 67.6% | util= 39.5%
+  gpu_aware_adaptive | repeated_small         | res=  4.00 MiB | alloc=  1.76 MiB | free=  2.24 MiB | int_frag= 0.814% | ext_frag= 77.9% | util= 44.0%
+  gpu_aware_adaptive | mixed_small_large      | res=162.00 MiB | alloc= 21.48 MiB | free=140.52 MiB | int_frag= 0.000% | ext_frag= 85.8% | util= 13.3%
+  gpu_aware_adaptive | random_sizes           | res=322.00 MiB | alloc=188.84 MiB | free=133.16 MiB | int_frag= 0.010% | ext_frag= 85.0% | util= 58.6%
+  gpu_aware_adaptive | alternating_alloc_free | res=140.00 MiB | alloc= 64.00 MiB | free= 76.00 MiB | int_frag= 0.000% | ext_frag= 81.6% | util= 45.7%
+  gpu_aware_adaptive | long_running_sequence  | res=102.00 MiB | alloc= 40.34 MiB | free= 61.66 MiB | int_frag= 0.023% | ext_frag= 67.6% | util= 39.5%

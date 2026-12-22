@@ -1,0 +1,4 @@
+[adaptive_benchmark] Running ['pytorch_native', 'gpu_aware_static', 'gpu_aware_adaptive'] (trials=2)...
+  pytorch_native       | wall=1003.80 +/-  0.42 ms | peak_res=  950.0 MiB | reclaims=  0 (   0.0 MiB) | updates=0 v1 | MAE=0.00 MiB
+  gpu_aware_static     | wall= 914.13 +/- 159.35 ms | peak_res=  940.0 MiB | reclaims=  4 (1980.0 MiB) | updates=0 v1 | MAE=0.00 MiB
+  gpu_aware_adaptive   | wall= 947.98 +/- 12.01 ms | peak_res=  927.0 MiB | reclaims=  4 (1980.0 MiB) | updates=13 v14 | MAE=18.86 MiB

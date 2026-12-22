@@ -1,0 +1,16 @@
+allocator,workload,steps_per_trial,trials,cache_hit_rate_pct,cuda_malloc_calls_mean,total_alloc_requests_mean,pool_utilization_pct,mean_alloc_us,p50_alloc_us,peak_reserved_mb,peak_allocated_mb
+pytorch_native,64 KiB,100,3,99.02,1.0,102.0,3.12,4.803,4.2,2.0,0.06
+pytorch_native,1 MiB,100,3,99.02,1.0,102.0,50.0,4.814,2.8,2.0,1.0
+pytorch_native,4 MiB,100,3,99.02,1.0,102.0,20.0,4.548,2.8,20.0,4.0
+pytorch_native,16 MiB,100,3,99.02,1.0,102.0,100.0,5.902,3.7,16.0,16.0
+pytorch_native,mixed_cycle,100,3,98.1,2.0,105.0,1.14,6.387,4.5,22.0,4.0
+gpu_aware_static,64 KiB,100,3,99.03,1.0,103.0,3.12,8.294,3.4,2.0,0.06
+gpu_aware_static,1 MiB,100,3,99.03,1.0,103.0,50.0,9.934,5.5,2.0,1.0
+gpu_aware_static,4 MiB,100,3,99.03,1.0,103.0,20.0,5.35,3.2,20.0,4.0
+gpu_aware_static,16 MiB,100,3,99.03,1.0,103.0,80.0,6.726,5.4,20.0,16.0
+gpu_aware_static,mixed_cycle,100,3,98.13,2.0,107.0,1.14,5.097,4.5,22.0,4.0
+gpu_aware_adaptive,64 KiB,100,3,99.03,1.0,103.0,3.12,10.519,5.45,2.0,0.06
+gpu_aware_adaptive,1 MiB,100,3,99.03,1.0,103.0,50.0,4.381,3.4,2.0,1.0
+gpu_aware_adaptive,4 MiB,100,3,99.03,1.0,103.0,20.0,4.831,3.7,20.0,4.0
+gpu_aware_adaptive,16 MiB,100,3,99.03,1.0,103.0,80.0,3.758,3.0,20.0,16.0
+gpu_aware_adaptive,mixed_cycle,100,3,98.13,2.0,107.0,1.14,4.582,4.8,22.0,4.0

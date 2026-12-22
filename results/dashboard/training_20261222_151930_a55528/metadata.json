@@ -1,0 +1,57 @@
+{
+  "experiment_id": "training_20261222_151930_a55528",
+  "experiment_type": "training",
+  "allocators": [
+    "pytorch_native",
+    "gpu_aware_static",
+    "gpu_aware_adaptive"
+  ],
+  "parameters": {
+    "models": [
+      "resnet18",
+      "transformer"
+    ],
+    "timed_steps": 10,
+    "warmup_steps": 3,
+    "trials": 3
+  },
+  "label": null,
+  "status": "Completed",
+  "created_at_utc": "2026-12-22T15:19:30.148831+00:00",
+  "started_at_utc": "2026-12-22T15:19:30.194055+00:00",
+  "ended_at_utc": "2026-12-22T15:20:15.477551+00:00",
+  "duration_seconds": 45.281,
+  "exit_code": 0,
+  "error_message": null,
+  "command": [
+    "C:\\Users\\acer\\AppData\\Local\\Programs\\Python\\Python310\\python.exe",
+    "C:\\Users\\acer\\.gemini\\antigravity\\scratch\\GPU-Aware-Memory-Management-for-AI-Workloads\\benchmarks\\training_benchmark.py",
+    "--allocators",
+    "pytorch_native,gpu_aware_static,gpu_aware_adaptive",
+    "--out-dir",
+    "C:\\Users\\acer\\.gemini\\antigravity\\scratch\\GPU-Aware-Memory-Management-for-AI-Workloads\\results\\dashboard\\training_20261222_151930_a55528",
+    "--models",
+    "resnet18,transformer",
+    "--timed-steps",
+    "10",
+    "--warmup-steps",
+    "3",
+    "--trials",
+    "3"
+  ],
+  "environment": {
+    "git_commit": "2291e67b8de002964a7d0477f0a50524c18b8842",
+    "os": "Windows 10",
+    "python_version": "3.10.6",
+    "pytorch_version": "2.6.0+cu124",
+    "cuda_version": "12.4",
+    "gpu_model": "NVIDIA GeForce RTX 4050 Laptop GPU",
+    "driver_version": "591.74",
+    "allocator_dll_path": "C:\\Users\\acer\\.gemini\\antigravity\\scratch\\GPU-Aware-Memory-Management-for-AI-Workloads\\python\\gpu_aware\\_lib\\gpu_aware_allocator.dll",
+    "seed": 500
+  },
+  "checksums": {
+    "raw/exp5_training_raw.json": "37e587842a2c47d5cc076b9378e0ad064ff39581c0f06b610fda0682a55dd4a5",
+    "processed/exp5_training_benchmark.csv": "54077636b2baf3639f767a1240da3e8b7fb0269d8b9dd3c5b9cd686756efebf7"
+  }
+}
